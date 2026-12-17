@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b121c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Career Deck" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Career Deck</title>
+  <style>
+    :root {
+      --bg: #0b121c;
+      --surface: #121d2d;
+      --surface-2: #18263b;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px; overflow: hidden;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; background: #090e16; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0; }
+    .brand-txt { display: flex; flex-direction: column; min-width: 0; }
+    .brand-txt strong { font-size: 14px; letter-spacing: 0.03em; }
+    .brand-txt span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .refresh-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .panel { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 10px 12px; gap: 10px; }
+    .panel.active { display: flex; }
+    .controls { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .grow { flex: 1; min-width: 120px; }
+    .num { width: 64px; text-align: center; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .chip {
+      white-space: nowrap; background: var(--surface); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+    }
+    .chip.active { background: rgba(16, 185, 129, 0.18); border-color: var(--accent); color: var(--accent); }
+    .stats-bar { display: flex; gap: 8px; }
+    .stat { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; text-align: center; }
+    .stat small { display: block; font-size: 10px; color: var(--muted); }
+    .stat strong { font-size: 14px; }
+    .list-wrap { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      position: sticky; top: 0; background: #101927; color: var(--muted);
+      font-size: 11px; text-transform: uppercase; padding: 9px 8px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.08); font-size: 13px; }
+    .sub { display: block; font-size: 11px; color: var(--muted); }
+    .badge { display: inline-block; min-width: 28px; text-align: center; padding: 2px 6px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .ovr { background: rgba(148, 163, 184, 0.18); color: #f8fafc; }
+    .pot-s { background: rgba(34, 211, 238, 0.2); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.45); }
+    .pot-e { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .pot-g { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pot-n { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
+    .pos { font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); }
+    .pos-GK { color: #fbbf24; } .pos-DEF { color: #60a5fa; } .pos-MID { color: #34d399; } .pos-FWD { color: #f87171; }
+    .growth { color: var(--accent); font-weight: 700; }
+    .bottom-nav {
+      display: flex; background: #090e16; border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      padding: 10px 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="dot"></div>
+        <div class="brand-txt">
+          <strong>CAREER DECK</strong>
+          <span id="meta-info">Đang tải dữ liệu...</span>
+        </div>
+      </div>
+      <button id="btn-reload" class="refresh-btn">↻ Tải lại</button>
+    </header>
+
+    <main class="content">
+      <!-- Squad Tab -->
+      <section id="tab-squad" class="panel active">
+        <div class="controls">
+          <div class="row">
+            <input id="club-q" class="grow" type="text" placeholder="Tìm CLB..." />
+            <select id="club-sel" class="grow"></select>
+          </div>
+          <div id="club-stats" class="stats-bar"></div>
+        </div>
+        <div class="list-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="name">Cầu thủ</th>
+                <th data-sort="pos">VT</th>
+                <th data-sort="age">Tuổi</th>
+                <th data-sort="ovr">OVR</th>
+                <th data-sort="pot">POT</th>
+                <th data-sort="growth">+</th>
+              </tr>
+            </thead>
+            <tbody id="squad-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Scout Tab -->
+      <section id="tab-scout" class="panel">
+        <div class="controls">
+          <div class="chips">
+            <button class="chip active" data-preset="wk">Wonderkids (≤21, POT ≥85)</button>
+            <button class="chip" data-preset="top">Top POT (≥88)</button>
+            <button class="chip" data-preset="fa">Cầu thủ tự do</button>
+            <button class="chip" data-preset="all">Tất cả</button>
+          </div>
+          <div class="row">
+            <input id="scout-q" class="grow" type="text" placeholder="Tên cầu thủ / CLB..." />
+            <select id="scout-pos">
+              <option value="ALL">Mọi VT</option>
+              <option value="GK">GK</option>
+              <option value="DEF">DEF</option>
+              <option value="MID">MID</option>
+              <option value="FWD">FWD</option>
+            </select>
+          </div>
+          <div class="row">
+            <label>Tuổi ≤ <input id="scout-age" class="num" type="number" value="21" /></label>
+            <label>POT ≥ <input id="scout-pot" class="num" type="number" value="85" /></label>
+            <label>OVR ≥ <input id="scout-ovr" class="num" type="number" value="60" /></label>
+          </div>
+        </div>
+        <div class="list-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cầu thủ</th>
+                <th>VT</th>
+                <th>Tuổi</th>
+                <th>OVR</th>
+                <th>POT</th>
+                <th>+</th>
+              </tr>
+            </thead>
+            <tbody id="scout-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Clubs Tab -->
+      <section id="tab-clubs" class="panel">
+        <div class="controls">
+          <div class="row">
+            <input id="clubs-q" class="grow" type="text" placeholder="Tìm CLB hoặc giải đấu..." />
+            <select id="league-sel" class="grow"><option value="ALL">Tất cả giải đấu</option></select>
+          </div>
+        </div>
+        <div class="list-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Câu lạc bộ</th>
+                <th>CT</th>
+                <th>OVR</th>
+                <th>POT</th>
+              </tr>
+            </thead>
+            <tbody id="clubs-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="squad">Đội hình</button>
+      <button class="nav-btn" data-tab="scout">Wonderkids</button>
+      <button class="nav-btn" data-tab="clubs">CLB &amp; Giải</button>
+    </nav>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    let state = { teams: [], leagues: [], players: [], userTeamId: null, teamMap: new Map() };
+    let squadSort = { key: 'ovr', dir: 'desc' };
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const potCls = (pot) => pot >= 91 ? 'pot-s' : pot >= 86 ? 'pot-e' : pot >= 80 ? 'pot-g' : 'pot-n';
+
+    function switchTab(name) {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+    }
+
+    function renderClubPicker() {
+      const q = $('club-q').value.trim().toLowerCase();
+      const list = q ? state.teams.filter((t) => t.name.toLowerCase().includes(q) || t.leagueName.toLowerCase().includes(q)) : state.teams;
+      const sel = $('club-sel');
+      sel.innerHTML = list.map((t) => `<option value="${t.teamid}">${esc(t.name)} (${t.avgOvr})</option>`).join('');
+      const saved = Number(localStorage.getItem('fc27_club') || 0);
+      const preferred = state.userTeamId || saved;
+      if (preferred && list.some((t) => t.teamid === preferred)) sel.value = String(preferred);
+    }
+
+    function renderSquad() {
+      const tid = Number($('club-sel').value || 0);
+      const team = state.teamMap.get(tid);
+      $('club-stats').innerHTML = team ? `
+        <div class="stat"><small>Cầu thủ</small><strong>${team.playerCount}</strong></div>
+        <div class="stat"><small>OVR TB</small><strong>${team.avgOvr}</strong></div>
+        <div class="stat"><small>POT TB</small><strong>${team.avgPot}</strong></div>
+      ` : '';
+
+      const list = state.players.filter((p) => p.teamid === tid);
+      list.sort((a, b) => {
+        const k = squadSort.key;
+        const cmp = typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : (a[k] - b[k]);
+        return squadSort.dir === 'asc' ? cmp : -cmp;
+      });
+      $('squad-body').innerHTML = list.map((p) => `
+        <tr>
+          <td><strong>${esc(p.name)}</strong><span class="sub">${p.sm}★/${p.wf}★ • ${p.goals}G/${p.apps}A</span></td>
+          <td><span class="pos pos-${p.posGroup}">${esc(p.pos)}</span></td>
+          <td>${p.age > 0 ? p.age : '-'}</td>
+          <td><span class="badge ovr">${p.ovr}</span></td>
+          <td><span class="badge ${potCls(p.pot)}">${p.pot}</span></td>
+          <td class="${p.growth > 0 ? 'growth' : ''}">${p.growth > 0 ? '+' + p.growth : p.growth}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="empty">Không có cầu thủ</td></tr>';
+    }
+
+    function renderScout() {
+      const q = $('scout-q').value.trim().toLowerCase();
+      const posG = $('scout-pos').value;
+      const maxAge = Number($('scout-age').value || 99);
+      const minPot = Number($('scout-pot').value || 0);
+      const minOvr = Number($('scout-ovr').value || 0);
+      const preset = document.querySelector('.chip.active')?.dataset.preset;
+
+      const list = [];
+      for (const p of state.players) {
+        if (preset === 'fa' && !p.isFreeAgent) continue;
+        if (posG !== 'ALL' && p.posGroup !== posG) continue;
+        if (p.age > 0 && p.age > maxAge) continue;
+        if (p.pot < minPot || p.ovr < minOvr) continue;
+        if (q && !p.name.toLowerCase().includes(q) && !p.teamName.toLowerCase().includes(q)) continue;
+        list.push(p);
+      }
+      list.sort((a, b) => (b.pot - a.pot) || (b.growth - a.growth) || (b.ovr - a.ovr));
+      $('scout-body').innerHTML = list.slice(0, 150).map((p) => `
+        <tr>
+          <td><strong>${esc(p.name)}</strong><span class="sub">${esc(p.teamName)}</span></td>
+          <td><span class="pos pos-${p.posGroup}">${esc(p.pos)}</span></td>
+          <td>${p.age > 0 ? p.age : '-'}</td>
+          <td><span class="badge ovr">${p.ovr}</span></td>
+          <td><span class="badge ${potCls(p.pot)}">${p.pot}</span></td>
+          <td class="${p.growth > 0 ? 'growth' : ''}">${p.growth > 0 ? '+' + p.growth : p.growth}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="empty">Không tìm thấy cầu thủ phù hợp</td></tr>';
+    }
+
+    function renderClubs() {
+      const q = $('clubs-q').value.trim().toLowerCase();
+      const lid = $('league-sel').value;
+      const list = state.teams.filter((t) => {
+        if (lid !== 'ALL' && String(t.leagueid) !== lid) return false;
+        if (q && !t.name.toLowerCase().includes(q) && !t.leagueName.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      $('clubs-body').innerHTML = list.slice(0, 200).map((t) => `
+        <tr data-tid="${t.teamid}" style="cursor:pointer">
+          <td><strong>${esc(t.name)}</strong><span class="sub">${esc(t.leagueName)}</span></td>
+          <td>${t.playerCount}</td>
+          <td><span class="badge ovr">${t.avgOvr}</span></td>
+          <td><span class="badge pot-e">${t.avgPot}</span></td>
+        </tr>
+      `).join('');
+      $('clubs-body').querySelectorAll('tr[data-tid]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          const tid = Number(tr.dataset.tid);
+          localStorage.setItem('fc27_club', String(tid));
+          $('club-q').value = '';
+          renderClubPicker();
+          $('club-sel').value = String(tid);
+          renderSquad();
+          switchTab('squad');
+        });
+      });
+    }
+
+    async function loadData() {
+      $('btn-reload').textContent = '⏳...';
+      try {
+        const res = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.json();
+        const teamMap = new Map();
+        const teams = (raw.teams || []).map((t) => {
+          const obj = { teamid: t[0], name: t[1], leagueid: t[2], leagueName: t[3], playerCount: t[4], avgOvr: t[5], avgPot: t[6] };
+          teamMap.set(obj.teamid, obj);
+          return obj;
+        });
+        const leagues = (raw.leagues || []).map((l) => ({ leagueid: l[0], name: l[1] }));
+        const players = (raw.players || []).map((p) => ({
+          playerid: p[0], name: p[1], teamid: p[2], teamName: teamMap.get(p[2])?.name || 'Free Agent',
+          pos: p[3], posGroup: p[4], age: p[5], ovr: p[6], pot: p[7], growth: p[8],
+          sm: p[9], wf: p[10], jn: p[11], goals: p[12], apps: p[13], isFreeAgent: p[14] === 1
+        }));
+        state = { teams, leagues, players, userTeamId: raw.userTeamId, teamMap };
+        const ts = raw.updatedAt ? new Date(raw.updatedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+        $('meta-info').textContent = `${raw.fileName || 'FC 27'} • ${players.length.toLocaleString()} CT${ts ? ' • ' + ts : ''}`;
+        $('league-sel').innerHTML = '<option value="ALL">Tất cả giải đấu</option>' +
+          leagues.map((l) => `<option value="${l.leagueid}">${esc(l.name)}</option>`).join('');
+        renderClubPicker();
+        renderSquad();
+        renderScout();
+        renderClubs();
+      } catch (e) {
+        $('meta-info').textContent = 'Chưa có dữ liệu đồng bộ từ PC';
+      } finally {
+        $('btn-reload').textContent = '↻ Tải lại';
+      }
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    $('btn-reload').addEventListener('click', loadData);
+    $('club-q').addEventListener('input', () => { renderClubPicker(); renderSquad(); });
+    $('club-sel').addEventListener('change', () => {
+      localStorage.setItem('fc27_club', $('club-sel').value);
+      renderSquad();
+    });
+    document.querySelectorAll('#tab-squad th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        if (squadSort.key === k) squadSort.dir = squadSort.dir === 'asc' ? 'desc' : 'asc';
+        else { squadSort.key = k; squadSort.dir = (k === 'name' || k === 'pos') ? 'asc' : 'desc'; }
+        renderSquad();
+      });
+    });
+    document.querySelectorAll('.chip').forEach((c) => {
+      c.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach((x) => x.classList.remove('active'));
+        c.classList.add('active');
+        const p = c.dataset.preset;
+        if (p === 'wk') { $('scout-age').value = 21; $('scout-pot').value = 85; $('scout-ovr').value = 60; }
+        else if (p === 'top') { $('scout-age').value = 35; $('scout-pot').value = 88; $('scout-ovr').value = 65; }
+        else { $('scout-age').value = 45; $('scout-pot').value = 50; $('scout-ovr').value = 50; }
+        renderScout();
+      });
+    });
+    ['scout-q', 'scout-pos', 'scout-age', 'scout-pot', 'scout-ovr'].forEach((id) => $(id).addEventListener('input', renderScout));
+    ['clubs-q', 'league-sel'].forEach((id) => $(id).addEventListener('input', renderClubs));
+
+    loadData();
+  </script>
+</body>
+</html>
