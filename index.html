@@ -1,432 +1,852 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#090e16" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Career Deck" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
-  <title>Career Deck</title>
-  <style>
-    :root {
-      --bg: #090e16; --s1: #111b2a; --s2: #182538; --bd: rgba(148,163,184,.14);
-      --tx: #f1f5f9; --mt: #8b9bb4; --em: #10b981; --cy: #22d3ee; --am: #f59e0b; --rd: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { width: 100%; height: 100%; background: var(--bg); color: var(--tx); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; overflow: hidden; }
-    .app { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
-    .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #070b12; border-bottom: 1px solid var(--bd); }
-    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--em); box-shadow: 0 0 8px var(--em); }
-    .brand strong { font-size: 13px; letter-spacing: .06em; }
-    .brand span { font-size: 11px; color: var(--mt); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ibtn { background: var(--s2); color: var(--tx); border: 1px solid var(--bd); border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-    .tab { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 10px; gap: 10px; overflow-y: auto; }
-    .tab.on { display: flex; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0f17" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Career Deck" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="icon" type="image/png" href="icon-192.png" />
+<title>Career Deck</title>
+<style>
+:root{
+  --bg:#0a0f17;--panel:#121a26;--panel2:#18222f;--line:rgba(148,163,184,.14);--tx:#eef2f7;--mt:#8d9bb0;
+  --ac:#2dd4bf;--ac2:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--gk:#f5b942;--def:#60a5fa;--mid:#34d399;--fwd:#f87171;
+  --nav:62px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;background:#0d141f;border-bottom:1px solid var(--line)}
+.top .back{width:40px;height:40px;border-radius:10px;font-size:20px;display:none;align-items:center;justify-content:center;background:var(--panel2)}
+.top .back.on{display:flex}
+.top h1{font-size:16px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top small{display:block;font-size:11.5px;color:var(--mt);font-weight:500}
+.iconbtn{min-width:44px;height:40px;padding:0 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;font-size:13px}
+.view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
+.page{display:none;flex-direction:column;gap:12px;animation:fade .16s ease}
+.page.on{display:flex}
+@keyframes fade{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;align-items:center;gap:8px}
+.sb{justify-content:space-between}
+.muted{color:var(--mt)}
+.sm{font-size:12px}
+.h2{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mt)}
+.empty{padding:18px;text-align:center;color:var(--mt)}
+.btn{min-height:44px;padding:0 14px;border-radius:11px;background:var(--ac);color:#04221d;font-weight:800}
+.btn.ghost{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.btn.danger{background:#3b1616;color:#fecaca;border:1px solid #7f1d1d}
+.btn:disabled{opacity:.45}
+input[type=text],input[type=password],input[type=search],select{min-height:44px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:0 12px;outline:none;width:100%}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip{flex:0 0 auto;min-height:38px;padding:0 14px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--mt);font-weight:700;font-size:13px}
+.chip.on{background:rgba(45,212,191,.16);border-color:var(--ac);color:var(--ac)}
+.pos{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:22px;padding:0 5px;border-radius:6px;font-size:11px;font-weight:800;background:rgba(148,163,184,.14)}
+.pos.GK{color:var(--gk)}.pos.DEF{color:var(--def)}.pos.MID{color:var(--mid)}.pos.FWD{color:var(--fwd)}
+.ovr{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:24px;border-radius:7px;font-weight:800;font-size:13px;background:#223044}
+.ovr.t1{background:#4c1d95;color:#ede9fe}.ovr.t2{background:#5b4a12;color:#fde68a}.ovr.t3{background:#334155;color:#e2e8f0}.ovr.t4{background:#43281a;color:#fed7aa}
 
-    .hero { background: linear-gradient(145deg, rgba(16,185,129,.15), var(--s1)); border: 1px solid rgba(16,185,129,.3); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .row { display: flex; align-items: center; gap: 8px; }
-    .sb { justify-content: space-between; }
-    .pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(34,211,238,.15); color: var(--cy); }
-    .vs { display: flex; align-items: center; justify-content: space-between; text-align: center; }
-    .vs .tm { flex: 1; }
-    .vs strong { display: block; font-size: 15px; }
-    .vs small { font-size: 11px; color: var(--mt); }
-    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .tile { background: var(--s1); border: 1px solid var(--bd); border-radius: 11px; padding: 11px; cursor: pointer; }
-    .tile small { font-size: 10.5px; color: var(--mt); text-transform: uppercase; letter-spacing: .04em; }
-    .tile .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
-    .tile .s { font-size: 11px; color: var(--mt); }
+/* Hub */
+.club{display:flex;gap:12px;align-items:center}
+.crest{flex:0 0 auto;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;border:2px solid rgba(255,255,255,.25)}
+.crest.s{width:40px;height:40px;font-size:12.5px}
+.club h2{font-size:19px;font-weight:900}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi{background:var(--panel2);border-radius:10px;padding:8px}
+.kpi b{display:block;font-size:17px}
+.kpi span{font-size:11px;color:var(--mt)}
+.match{background:linear-gradient(150deg,rgba(45,212,191,.16),var(--panel) 55%);border-color:rgba(45,212,191,.35)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;text-align:center;margin-top:10px}
+.vs .t{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800}
+.vs .t small{font-weight:600;color:var(--mt)}
+.vs .mid{font-weight:900;color:var(--mt)}
+.form{display:flex;gap:6px;margin-top:10px}
+.form span{flex:1;text-align:center;border-radius:8px;padding:6px 0;font-weight:800;font-size:12px}
+.form .W{background:rgba(34,197,94,.18);color:#86efac}.form .D{background:rgba(245,158,11,.18);color:#fcd34d}.form .L{background:rgba(239,68,68,.18);color:#fca5a5}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;min-height:96px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.tile:active{transform:scale(.98)}
+.tile b{font-size:15px}
+.tile .meta{font-size:12px;color:var(--mt)}
+.tile .ic{position:absolute;right:10px;bottom:6px;font-size:30px;opacity:.35}
+.tile.wide{grid-column:span 2}
+.mini{position:relative;height:62px;border-radius:9px;background:#1b4d34;margin:8px 0 4px;border:1px solid rgba(255,255,255,.12)}
+.mini i{position:absolute;width:8px;height:8px;border-radius:50%;background:#e2f5ea;transform:translate(-50%,-50%)}
 
-    .btn { border: none; border-radius: 9px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; background: var(--em); color: #052e16; flex: 1; }
-    .btn.s { background: var(--s2); color: var(--tx); border: 1px solid var(--bd); }
-    .btn.sm { flex: 0 0 auto; padding: 6px 10px; font-size: 11.5px; }
-    input, select { background: var(--s2); color: var(--tx); border: 1px solid var(--bd); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; outline: none; }
-    .grow { flex: 1; min-width: 100px; }
-    .num { width: 58px; text-align: center; }
-    .chips { display: flex; gap: 6px; overflow-x: auto; }
-    .chip { white-space: nowrap; background: var(--s1); color: var(--mt); border: 1px solid var(--bd); border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
-    .chip.on { background: rgba(16,185,129,.18); border-color: var(--em); color: var(--em); }
+/* Squad */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar select{flex:1;min-width:120px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{flex:1;min-height:38px;border-radius:9px;font-weight:700;font-size:13px;color:var(--mt)}
+.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 0 rgba(255,255,255,.05)}
+.banner{border-radius:11px;padding:9px 11px;font-size:12.5px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:#fde68a}
+.banner.info{background:rgba(34,211,238,.1);border-color:rgba(34,211,238,.3);color:#a5f3fc}
+.squadwrap{display:flex;flex-direction:column;gap:12px}
+.pitch{position:relative;width:100%;aspect-ratio:68/80;max-height:62vh;margin:0 auto;border-radius:14px;overflow:hidden;
+  background:repeating-linear-gradient(180deg,#1c5c3d 0 10%,#1a5537 10% 20%);border:1px solid rgba(255,255,255,.18)}
+.pitch .ln{position:absolute;border:2px solid rgba(255,255,255,.18);pointer-events:none}
+.slot{position:absolute;transform:translate(-50%,-50%);width:74px;display:flex;flex-direction:column;align-items:center;gap:2px;touch-action:none;user-select:none;-webkit-user-select:none;z-index:2}
+.dot{width:44px;height:44px;border-radius:50%;background:#0c1420;border:3px solid var(--ok);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.slot.fit-mid .dot{border-color:var(--warn)}.slot.fit-bad .dot{border-color:var(--bad)}
+.slot.emptyslot .dot{border-style:dashed;border-color:rgba(255,255,255,.4);color:var(--mt)}
+.slot .nm{max-width:74px;font-size:11px;font-weight:800;background:rgba(6,10,16,.82);padding:1px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .ps{font-size:10px;font-weight:800;color:#a7f3d0;text-shadow:0 1px 2px #000}
+.slot .chg{position:absolute;top:-2px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--ac2);border:2px solid #0c1420}
+.sel .dot,.prow.sel{outline:3px solid var(--ac2);outline-offset:2px}
+.drop-hi .dot,.prow.drop-hi,.zone.drop-hi{outline:3px dashed var(--ac);outline-offset:2px}
+.zone{border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:8px}
+.zone .zh{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
+.zone .zh b{font-size:14px}
+.prow{display:flex;align-items:center;gap:9px;min-height:52px;padding:6px 6px;border-radius:10px;user-select:none;-webkit-user-select:none}
+.prow+.prow{border-top:1px solid rgba(148,163,184,.07)}
+.prow .grip{width:34px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--mt);font-size:18px;touch-action:none;border-radius:8px;background:rgba(148,163,184,.07)}
+.prow .info{flex:1;min-width:0}
+.prow .info b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .info span{font-size:11.5px;color:var(--mt)}
+.prow .tag{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(34,211,238,.14);color:#a5f3fc}
+.prow .tag.w{background:rgba(245,158,11,.15);color:#fcd34d}
+.ghost{position:fixed;z-index:80;pointer-events:none;transform:translate(-50%,-60%);padding:8px 12px;border-radius:12px;background:#0f1724;border:2px solid var(--ac);font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.6);white-space:nowrap}
+.actionbar{position:fixed;left:10px;right:10px;bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom));z-index:40;display:none;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-radius:14px;background:#0f1724;border:1px solid var(--ac);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.actionbar.on{display:flex}
+.actionbar span{flex:1;font-size:13px}
+.sumgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 
-    .pitch { position: relative; width: 100%; aspect-ratio: 10/11.5; max-height: 340px; background: radial-gradient(circle at 50% 50%, #143628, #0b1f17); border: 1px solid rgba(16,185,129,.4); border-radius: 11px; flex-shrink: 0; overflow: hidden; }
-    .pitch::before { content:''; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(255,255,255,.12); }
-    .pitch::after { content:''; position:absolute; left:50%; top:50%; width:70px; height:70px; transform:translate(-50%,-50%); border:1px solid rgba(255,255,255,.12); border-radius:50%; }
-    .slot { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; width: 64px; cursor: pointer; z-index: 2; }
-    .s-ovr { width: 32px; height: 32px; border-radius: 50%; background: #0b1220; border: 2px solid var(--em); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
-    .s-nm { font-size: 9.5px; font-weight: 700; background: rgba(7,11,18,.88); padding: 1px 4px; border-radius: 4px; max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .s-ps { font-size: 8.5px; color: var(--cy); font-weight: 700; }
+/* Lists */
+.list .li{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,.07)}
+.list .li:last-child{border-bottom:0}
+.list .li .grow{flex:1;min-width:0}
+.list .li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .li span{font-size:12px;color:var(--mt)}
+.fx{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.fx .tm{font-weight:700;font-size:13px}
+.fx .sc{min-width:64px;font-weight:900;font-size:16px}
+.fx.me .tm.u{color:var(--ac)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--mt);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:9px 6px;border-bottom:1px solid rgba(148,163,184,.07);font-size:13px}
+tr.me td{background:rgba(45,212,191,.12);font-weight:800}
+.num{text-align:right}
 
-    .tbl-wrap { flex: 1; min-height: 160px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 10px; background: var(--s1); }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th { position: sticky; top: 0; background: #0d1522; color: var(--mt); font-size: 10.5px; text-transform: uppercase; padding: 7px 8px; border-bottom: 1px solid var(--bd); }
-    td { padding: 7px 8px; border-bottom: 1px solid rgba(148,163,184,.07); font-size: 12.5px; }
-    .sub { display: block; font-size: 10.5px; color: var(--mt); }
-    .b { display: inline-block; min-width: 26px; text-align: center; padding: 2px 5px; border-radius: 5px; font-weight: 800; font-size: 11.5px; }
-    .b-ovr { background: rgba(148,163,184,.18); }
-    .b-s { background: rgba(34,211,238,.2); color: #67e8f9; }
-    .b-e { background: rgba(16,185,129,.2); color: #6ee7b7; }
-    .b-g { background: rgba(245,158,11,.2); color: #fcd34d; }
-    .b-n { background: rgba(148,163,184,.12); color: var(--mt); }
-    .p { font-size: 10.5px; font-weight: 800; }
-    .p-GK { color: #fbbf24; } .p-DEF { color: #60a5fa; } .p-MID { color: #34d399; } .p-FWD { color: #f87171; }
-    .gr { color: var(--em); font-weight: 800; }
+/* Sheet */
+.sheet-bg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{width:100%;max-width:560px;max-height:82dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;border:1px solid var(--line);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:up .18s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div{background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
+.stats b{display:block;font-size:16px}
+.stats span{font-size:11px;color:var(--mt)}
 
-    .nav { display: flex; background: #070b12; border-top: 1px solid var(--bd); padding-bottom: env(safe-area-inset-bottom); }
-    .nbtn { flex: 1; background: transparent; border: none; color: var(--mt); padding: 10px 4px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
-    .nbtn.on { color: var(--em); border-top: 2px solid var(--em); }
+/* Nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:#0d141f;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;height:var(--nav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mt);font-size:11px;font-weight:700}
+.nav button i{font-style:normal;font-size:20px;line-height:1}
+.nav button.on{color:var(--ac)}
+.toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99;max-width:92vw;padding:9px 14px;border-radius:12px;background:#0f1724;border:1px solid var(--ac);font-weight:700;font-size:13px;text-align:center}
+.loading{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 0;color:var(--mt)}
+.spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ac);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 
-    .mb { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
-    .mb.on { display: flex; }
-    .md { width: 100%; max-width: 500px; max-height: 72dvh; background: var(--s1); border-top: 1px solid var(--bd); border-radius: 16px 16px 0 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid var(--em); color: #ecfdf5; padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 90; display: none; }
-    .toast.on { display: block; }
-  </style>
+@media (orientation:landscape) and (min-width:700px){
+  .squadwrap{flex-direction:row;align-items:flex-start}
+  .squadwrap .pitch{flex:0 0 46%;max-height:none}
+  .squadwrap .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .tiles{grid-template-columns:repeat(4,1fr)}
+}
+@media (min-width:900px){.view{max-width:1100px;margin:0 auto;width:100%}}
+</style>
 </head>
 <body>
-  <div id="toast" class="toast"></div>
-  <div class="app">
-    <header class="bar">
-      <div class="brand">
-        <div class="dot"></div>
-        <div><strong>CAREER DECK</strong><span id="meta">Đang tải...</span></div>
+<div class="app">
+  <header class="top">
+    <button class="back" id="back" aria-label="Quay lại">‹</button>
+    <h1 id="title">Career Deck<small id="subtitle">Đang tải…</small></h1>
+    <button class="iconbtn" id="reload" aria-label="Tải lại">↻</button>
+  </header>
+
+  <main class="view" id="view">
+    <div class="loading" id="loading"><div class="spin"></div><div>Đang tải dữ liệu Career…</div></div>
+
+    <!-- HUB -->
+    <section class="page" id="p-hub">
+      <div class="card">
+        <div class="club"><div class="crest" id="hub-crest"></div><div><h2 id="hub-club">--</h2><div class="muted sm" id="hub-league"></div></div></div>
+        <div class="kpis">
+          <div class="kpi"><b id="k-rank">--</b><span>Hạng giải</span></div>
+          <div class="kpi"><b id="k-pts">--</b><span>Điểm</span></div>
+          <div class="kpi"><b id="k-ovr">--</b><span>OVR đội hình</span></div>
+        </div>
       </div>
-      <div class="row">
-        <button id="btn-reload" class="ibtn">↻</button>
+      <div class="card match" id="hub-match"></div>
+      <div class="tiles" id="hub-tiles"></div>
+    </section>
+
+    <!-- SQUAD -->
+    <section class="page" id="p-squad">
+      <div class="toolbar">
+        <select id="sq-club" aria-label="CLB"></select>
+        <select id="sq-form" aria-label="Sơ đồ"></select>
       </div>
-    </header>
-
-    <main class="main">
-      <!-- HUB -->
-      <section id="tab-hub" class="tab on">
-        <div class="hero">
-          <div class="row sb">
-            <span id="fx-comp" style="font-size:11.5px;color:var(--mt)">Lịch thi đấu</span>
-            <span id="fx-date" class="pill">--/--/----</span>
+      <div class="seg" id="sq-mode">
+        <button data-m="game" class="on">Đội hình trong game</button>
+        <button data-m="plan">Kế hoạch của tôi</button>
+      </div>
+      <div id="sq-banner"></div>
+      <div class="squadwrap">
+        <div class="pitch" id="pitch"></div>
+        <div class="side">
+          <div class="sumgrid" id="sq-sum"></div>
+          <div class="zone" data-zone="subs" id="z-subs"></div>
+          <div class="zone" data-zone="res" id="z-res"></div>
+          <div class="zone" id="z-loan"></div>
+          <div class="row" id="sq-tools" style="flex-wrap:wrap">
+            <button class="btn ghost" id="sq-best" style="flex:1">⚡ Xếp tự động theo OVR</button>
+            <button class="btn ghost" id="sq-reset" style="flex:1">↺ Về đội hình game</button>
           </div>
-          <div class="vs">
-            <div class="tm"><strong id="fx-home">--</strong><small id="fx-h-ovr">OVR --</small></div>
-            <span style="color:var(--mt);font-weight:800">VS</span>
-            <div class="tm"><strong id="fx-away">--</strong><small id="fx-a-ovr">OVR --</small></div>
-          </div>
         </div>
+      </div>
+    </section>
 
-        <div class="g2">
-          <div class="tile" data-go="xi"><small>Đội hình XI</small><div class="v" id="t-xi">--</div><div class="s" id="t-form">4-2-3-1</div></div>
-          <div class="tile" data-go="hub"><small>BXH Giải</small><div class="v" id="t-rank">--</div><div class="s" id="t-pts">--</div></div>
-          <div class="tile" data-go="scout"><small>Wonderkids</small><div class="v" id="t-wk">--</div><div class="s">≤21 • POT 85+</div></div>
-          <div class="tile" data-go="sync"><small>Đồng bộ PC</small><div class="v" id="t-q">0</div><div class="s">Lệnh chờ</div></div>
-        </div>
+    <!-- FIXTURES -->
+    <section class="page" id="p-fixtures">
+      <div class="seg" id="fx-mode">
+        <button data-m="next" class="on">Sắp tới</button>
+        <button data-m="done">Kết quả</button>
+        <button data-m="table">BXH</button>
+      </div>
+      <div id="fx-body"></div>
+    </section>
 
-        <div id="st-comp" class="sub" style="padding:0 2px">Bảng xếp hạng</div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>#</th><th>CLB</th><th>Tr</th><th>HS</th><th>Đ</th></tr></thead>
-            <tbody id="st-body"></tbody>
-          </table>
-        </div>
-      </section>
+    <!-- CONTRACTS -->
+    <section class="page" id="p-contracts">
+      <div class="banner info">Cầu thủ của CLB bạn, sắp xếp theo năm hết hợp đồng. Chạm để gia hạn.</div>
+      <div class="card list" id="ct-list"></div>
+    </section>
 
-      <!-- XI & SQUAD -->
-      <section id="tab-xi" class="tab">
-        <div class="row">
-          <select id="club-sel" class="grow"></select>
-          <select id="form-sel">
-            <option>4-2-3-1</option><option>4-3-3</option><option>4-4-2</option><option>3-5-2</option><option>4-1-2-1-2</option>
-          </select>
-          <button id="btn-best" class="btn s sm">⚡</button>
-        </div>
-        <div id="pitch" class="pitch"></div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Cầu thủ</th><th>VT</th><th>Tuổi</th><th>OVR</th><th>POT</th><th>+</th></tr></thead>
-            <tbody id="sq-body"></tbody>
-          </table>
-        </div>
-      </section>
+    <!-- LOANS -->
+    <section class="page" id="p-loans">
+      <div class="seg" id="ln-mode"><button data-m="out" class="on">Đang cho mượn</button><button data-m="in">Đang mượn về</button></div>
+      <div class="card list" id="ln-list"></div>
+    </section>
 
-      <!-- SCOUT -->
-      <section id="tab-scout" class="tab">
-        <div class="chips">
-          <button class="chip on" data-p="wk">Wonderkids</button>
-          <button class="chip" data-p="top">POT 88+</button>
-          <button class="chip" data-p="fa">Tự do</button>
-          <button class="chip" data-p="all">Tất cả</button>
-        </div>
-        <div class="row">
-          <input id="sc-q" class="grow" type="text" placeholder="Tìm cầu thủ / CLB..." />
-          <select id="sc-gender"><option value="ALL">Tất cả</option><option value="M">Nam</option><option value="F">Nữ</option></select>
-          <select id="sc-pos"><option value="ALL">VT</option><option>GK</option><option>DEF</option><option>MID</option><option>FWD</option></select>
-          <input id="sc-age" class="num" type="number" value="21" />
-          <input id="sc-pot" class="num" type="number" value="85" />
-        </div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Cầu thủ</th><th>VT</th><th>Tuổi</th><th>OVR</th><th>POT</th><th>+</th></tr></thead>
-            <tbody id="sc-body"></tbody>
-          </table>
-        </div>
-      </section>
+    <!-- STATS -->
+    <section class="page" id="p-stats">
+      <div class="seg" id="st-mode"><button data-m="goals" class="on">Bàn thắng</button><button data-m="assists">Kiến tạo</button><button data-m="apps">Số trận</button><button data-m="avg">Điểm TB</button></div>
+      <div class="card list" id="st-list"></div>
+    </section>
 
-      <!-- SYNC -->
-      <section id="tab-sync" class="tab">
-        <div class="tile" style="cursor:default;display:flex;flex-direction:column;gap:8px">
-          <small>GitHub Write-Back</small>
-          <input id="gh-repo" type="text" value="minhhoang140800/fc27-career" placeholder="owner/repo" />
-          <input id="gh-tok" type="password" placeholder="github_pat_..." />
-          <div class="row">
-            <button id="btn-save-gh" class="btn">Lưu Token</button>
-          </div>
-          <div id="sync-msg" class="s">Tự động đẩy lệnh về PC (Live Editor) mỗi 15s.</div>
-        </div>
-      </section>
-    </main>
+    <!-- MARKET -->
+    <section class="page" id="p-market">
+      <input type="search" id="mk-q" placeholder="Tìm cầu thủ hoặc CLB…" />
+      <div class="chips" id="mk-chips">
+        <button class="chip on" data-f="wk">Wonderkids</button>
+        <button class="chip" data-f="pot">POT 88+</button>
+        <button class="chip" data-f="fa">Tự do</button>
+        <button class="chip" data-f="exp">Hết HĐ năm nay</button>
+        <button class="chip" data-f="all">Tất cả</button>
+      </div>
+      <div class="toolbar">
+        <select id="mk-pos"><option value="ALL">Mọi vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select>
+        <select id="mk-gender"><option value="M">Nam</option><option value="F">Nữ</option><option value="ALL">Nam + Nữ</option></select>
+        <select id="mk-sort"><option value="pot">Xếp theo POT</option><option value="ovr">Xếp theo OVR</option><option value="age">Trẻ nhất</option></select>
+      </div>
+      <div class="card list" id="mk-list"></div>
+    </section>
 
-    <nav class="nav">
-      <button class="nbtn on" data-tab="hub">Hub</button>
-      <button class="nbtn" data-tab="xi">Đội hình</button>
-      <button class="nbtn" data-tab="scout">Scout</button>
-      <button class="nbtn" data-tab="sync">Sync</button>
-    </nav>
-  </div>
+    <!-- SETTINGS -->
+    <section class="page" id="p-settings">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="h2">Gửi lệnh về game (GitHub)</div>
+        <input type="text" id="gh-repo" placeholder="owner/repo" autocomplete="off" />
+        <input type="password" id="gh-tok" placeholder="github_pat_…" autocomplete="off" />
+        <button class="btn" id="gh-save">Lưu</button>
+        <div class="muted sm">Token chỉ lưu trên điện thoại này. Nên dùng token chỉ có quyền ghi vào đúng repo này.</div>
+      </div>
+      <div class="card">
+        <div class="row sb"><div class="h2">Lệnh đang chờ</div><button class="btn ghost" id="q-send" style="min-height:38px">Gửi lại</button></div>
+        <div class="list" id="q-list"></div>
+      </div>
+      <div class="card muted sm" id="data-meta"></div>
+    </section>
+  </main>
 
-  <!-- Picker / Player Action Modal -->
-  <div id="modal" class="mb">
-    <div class="md">
-      <div class="row sb"><strong id="m-title"></strong><button id="m-x" class="ibtn">✕</button></div>
-      <div id="m-body" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto"></div>
-    </div>
-  </div>
+  <nav class="nav" id="nav">
+    <button data-go="hub" class="on"><i>⌂</i>CLB</button>
+    <button data-go="squad"><i>▦</i>Đội hình</button>
+    <button data-go="fixtures"><i>◷</i>Lịch đấu</button>
+    <button data-go="market"><i>⇄</i>Thị trường</button>
+    <button data-go="settings"><i>⚙</i>Cài đặt</button>
+  </nav>
+</div>
 
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+<div class="actionbar" id="actionbar"><span id="ab-text"></span><button class="btn ghost" id="ab-info" style="min-height:38px">Chi tiết</button><button class="btn ghost" id="ab-cancel" style="min-height:38px">Huỷ</button></div>
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" hidden></div>
 
-    const FORMS = {
-      '4-2-3-1': [{p:'GK',g:'GK',x:50,y:89},{p:'LB',g:'DEF',x:16,y:72},{p:'CB',g:'DEF',x:38,y:75},{p:'CB',g:'DEF',x:62,y:75},{p:'RB',g:'DEF',x:84,y:72},{p:'CDM',g:'MID',x:36,y:56},{p:'CDM',g:'MID',x:64,y:56},{p:'LM',g:'MID',x:18,y:36},{p:'CAM',g:'MID',x:50,y:38},{p:'RM',g:'MID',x:82,y:36},{p:'ST',g:'FWD',x:50,y:16}],
-      '4-3-3': [{p:'GK',g:'GK',x:50,y:89},{p:'LB',g:'DEF',x:16,y:72},{p:'CB',g:'DEF',x:38,y:75},{p:'CB',g:'DEF',x:62,y:75},{p:'RB',g:'DEF',x:84,y:72},{p:'CM',g:'MID',x:26,y:50},{p:'CDM',g:'MID',x:50,y:55},{p:'CM',g:'MID',x:74,y:50},{p:'LW',g:'FWD',x:20,y:22},{p:'ST',g:'FWD',x:50,y:15},{p:'RW',g:'FWD',x:80,y:22}],
-      '4-4-2': [{p:'GK',g:'GK',x:50,y:89},{p:'LB',g:'DEF',x:16,y:72},{p:'CB',g:'DEF',x:38,y:75},{p:'CB',g:'DEF',x:62,y:75},{p:'RB',g:'DEF',x:84,y:72},{p:'LM',g:'MID',x:16,y:46},{p:'CM',g:'MID',x:38,y:50},{p:'CM',g:'MID',x:62,y:50},{p:'RM',g:'MID',x:84,y:46},{p:'ST',g:'FWD',x:36,y:18},{p:'ST',g:'FWD',x:64,y:18}],
-      '3-5-2': [{p:'GK',g:'GK',x:50,y:89},{p:'CB',g:'DEF',x:24,y:74},{p:'CB',g:'DEF',x:50,y:76},{p:'CB',g:'DEF',x:76,y:74},{p:'LM',g:'MID',x:14,y:48},{p:'CDM',g:'MID',x:36,y:54},{p:'CAM',g:'MID',x:50,y:38},{p:'CDM',g:'MID',x:64,y:54},{p:'RM',g:'MID',x:86,y:48},{p:'ST',g:'FWD',x:36,y:18},{p:'ST',g:'FWD',x:64,y:18}],
-      '4-1-2-1-2': [{p:'GK',g:'GK',x:50,y:89},{p:'LB',g:'DEF',x:16,y:72},{p:'CB',g:'DEF',x:38,y:75},{p:'CB',g:'DEF',x:62,y:75},{p:'RB',g:'DEF',x:84,y:72},{p:'CDM',g:'MID',x:50,y:58},{p:'CM',g:'MID',x:28,y:44},{p:'CM',g:'MID',x:72,y:44},{p:'CAM',g:'MID',x:50,y:32},{p:'ST',g:'FWD',x:36,y:16},{p:'ST',g:'FWD',x:64,y:16}]
-    };
+<script>
+'use strict';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-    let D = { teams: [], players: [], standings: [], fixtures: [], userTeamId: null, inGameDate: '', tMap: new Map(), pMap: new Map() };
-    let clubId = 0, formation = '4-2-3-1', xi = [], pendingCount = 0;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEFAULT_REPO = 'minhhoang140800/fc27-career';
+const GROUP = { GK: 'GK', SW: 'DEF', RWB: 'DEF', RB: 'DEF', RCB: 'DEF', CB: 'DEF', LCB: 'DEF', LB: 'DEF', LWB: 'DEF', RDM: 'MID', CDM: 'MID', LDM: 'MID', RM: 'MID', RCM: 'MID', CM: 'MID', LCM: 'MID', LM: 'MID', RAM: 'MID', CAM: 'MID', LAM: 'MID', RF: 'FWD', CF: 'FWD', LF: 'FWD', RW: 'FWD', RS: 'FWD', ST: 'FWD', LS: 'FWD', LW: 'FWD' };
+// Positions that play the same role (LCB = CB, RS = ST ...)
+const BASE = { RCB: 'CB', LCB: 'CB', SW: 'CB', RDM: 'CDM', LDM: 'CDM', RCM: 'CM', LCM: 'CM', RAM: 'CAM', LAM: 'CAM', RS: 'ST', LS: 'ST', RF: 'CF', LF: 'CF' };
+const NEAR = { RB: ['RWB'], RWB: ['RB', 'RM'], LB: ['LWB'], LWB: ['LB', 'LM'], CB: [], CDM: ['CM'], CM: ['CDM', 'CAM'], CAM: ['CM', 'CF'], RM: ['RW', 'RWB'], LM: ['LW', 'LWB'], RW: ['RM'], LW: ['LM'], ST: ['CF'], CF: ['ST', 'CAM'], GK: [] };
+const MAX_SUBS = 12;
+// x: 0 left - 1 right, y: 0 own goal - 1 attack
+const FORMS = {
+  '4-3-3': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LCM', .28, .5], ['CDM', .5, .42], ['RCM', .72, .5], ['LW', .15, .8], ['ST', .5, .88], ['RW', .85, .8]],
+  '4-2-3-1': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LDM', .36, .44], ['RDM', .64, .44], ['LM', .15, .68], ['CAM', .5, .66], ['RM', .85, .68], ['ST', .5, .88]],
+  '4-4-2': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LM', .13, .56], ['LCM', .38, .52], ['RCM', .62, .52], ['RM', .87, .56], ['LS', .36, .85], ['RS', .64, .85]],
+  '4-1-2-1-2': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['CDM', .5, .42], ['LCM', .3, .56], ['RCM', .7, .56], ['CAM', .5, .68], ['LS', .36, .86], ['RS', .64, .86]],
+  '3-5-2': [['GK', .5, .06], ['LCB', .25, .24], ['CB', .5, .2], ['RCB', .75, .24], ['LM', .1, .56], ['LDM', .36, .44], ['CAM', .5, .64], ['RDM', .64, .44], ['RM', .9, .56], ['LS', .36, .86], ['RS', .64, .86]],
+  '3-4-3': [['GK', .5, .06], ['LCB', .25, .24], ['CB', .5, .2], ['RCB', .75, .24], ['LM', .12, .54], ['LCM', .38, .5], ['RCM', .62, .5], ['RM', .88, .54], ['LW', .17, .8], ['ST', .5, .88], ['RW', .83, .8]],
+  '5-3-2': [['GK', .5, .06], ['LWB', .08, .38], ['LCB', .28, .22], ['CB', .5, .2], ['RCB', .72, .22], ['RWB', .92, .38], ['LCM', .3, .54], ['CM', .5, .5], ['RCM', .7, .54], ['LS', .36, .86], ['RS', .64, .86]]
+};
 
-    const $ = (id) => document.getElementById(id);
-    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const fmtDate = (d) => { const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d || ''); };
-    const genderOk = (p) => { const g = $('sc-gender').value; return g === 'ALL' || (g === 'F') === Boolean(p.fem); };
-    const pc = (v) => v >= 91 ? 'b-s' : v >= 86 ? 'b-e' : v >= 80 ? 'b-g' : 'b-n';
-    function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 2400); }
-    function go(name) {
-      document.querySelectorAll('.nbtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-      document.querySelectorAll('.tab').forEach((p) => p.classList.toggle('on', p.id === 'tab-' + name));
-    }
+let D = null;             // data
+let tab = 'hub';
+let page = 'hub';
+const state = {
+  clubId: 0, mode: 'game', formation: '', xi: [], subs: [], res: [], slotPos: [],
+  selected: null, fxMode: 'next', fxTable: 0, lnMode: 'out', stMode: 'goals', mkFilter: 'wk', mkLimit: 60
+};
 
-    function getLocalQueue() {
-      try { return JSON.parse(localStorage.getItem('cd_pending_cmds') || '[]'); } catch { return []; }
-    }
-    function setLocalQueue(arr) {
-      localStorage.setItem('cd_pending_cmds', JSON.stringify(arr));
-      $('t-q').textContent = arr.length;
-    }
+/* ---------- helpers ---------- */
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
+const tier = (v) => (v >= 90 ? 't1' : v >= 85 ? 't2' : v >= 80 ? 't3' : 't4');
+const ovrBadge = (v) => `<span class="ovr ${tier(v)}">${v || '-'}</span>`;
+const posBadge = (pos) => `<span class="pos ${GROUP[pos] || 'MID'}">${esc(pos)}</span>`;
+function shortName(n) {
+  const s = String(n || '').trim(); const p = s.split(/\s+/);
+  if (p.length < 2 || s.length <= 11) return s || '-';
+  const last = p[p.length - 1];
+  return /\.$/.test(last) || last.length <= 3 ? p.slice(-2).join(' ') : last; // "Vini Jr.", "Van Dijk"
+}
+function initials(n) { const w = String(n || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((x) => x && !/^(fc|cf|sc|ac|de|club|real)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || String(n || '?')).slice(0, 3)).toUpperCase(); }
+function crest(name, id, small) { const h = (Number(id) * 47) % 360; return `<div class="crest${small ? ' s' : ''}" style="background:linear-gradient(145deg,hsl(${h} 55% 38%),hsl(${(h + 40) % 360} 60% 22%))">${esc(initials(name))}</div>`; }
+function parseDMY(s) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; }
+function fixtureDay(f) { const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(f.dateNum || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : parseDMY(f.date); }
+const isPlayed = (f) => f.played === true || (f.played === undefined && f.homeScore != null && f.homeScore >= 0 && f.homeScore < 255);
+function fit(slotPos, p) {
+  if (!p) return 'bad';
+  const a = BASE[slotPos] || slotPos; const b = BASE[p.pos] || p.pos;
+  if (a === b) return 'ok';
+  // Only the main position is known: anything else is "not his main role", a GK swap is a real mistake
+  return (GROUP[slotPos] === 'GK') !== (p.pg === 'GK') ? 'bad' : 'mid';
+}
+const genderOk = (p) => { const g = $('mk-gender').value; return g === 'ALL' || (g === 'F') === p.fem; };
 
-    async function flushCommandQueue() {
-      const localQ = getLocalQueue();
-      if (!localQ.length) return true;
-      const repo = localStorage.getItem('cd_gh_repo') || 'minhhoang140800/fc27-career';
-      const tok = localStorage.getItem('cd_gh_token') || '';
-      if (!tok) return false;
-      try {
-        const api = `https://api.github.com/repos/${repo}/contents/data/mobile-commands.json`;
-        const h = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tok}` };
-        let sha, existing = [];
-        const g = await fetch(api + '?ref=main', { headers: h });
-        if (g.ok) {
-          const j = await g.json(); sha = j.sha;
-          try { existing = JSON.parse(decodeURIComponent(escape(atob(j.content)))).commands || []; } catch {}
-        }
-        const merged = [...existing, ...localQ];
-        const content = btoa(unescape(encodeURIComponent(JSON.stringify({ commands: merged, updatedAt: new Date().toISOString() }, null, 2))));
-        const r = await fetch(api, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Queue ${localQ.length} mobile cmd(s)`, content, branch: 'main', ...(sha ? { sha } : {}) }) });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        setLocalQueue([]);
-        $('t-q').textContent = merged.length;
-        toast(`✅ Đã đồng bộ ${merged.length} lệnh chờ PC`);
-        return true;
-      } catch {
-        $('t-q').textContent = localQ.length;
-        toast(`⏳ Lưu offline (${localQ.length} lệnh chờ mạng/PC)`);
-        return false;
+/* ---------- data ---------- */
+function loadData(raw) {
+  const tMap = new Map(); const pMap = new Map();
+  const teams = (raw.teams || []).map((t) => { const o = { id: t[0], nm: t[1], lid: t[2], lg: t[3], cnt: t[4], ovr: t[5], pot: t[6] }; tMap.set(o.id, o); return o; });
+  const players = (raw.players || []).map((p) => {
+    const o = { id: p[0], nm: p[1], tid: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1, avg: p[20] ?? null, nat: p[21] || '' };
+    pMap.set(o.id, o); return o;
+  });
+  const fixtures = [...(raw.fixtures || [])].sort((a, b) => (fixtureDay(a) || 0) - (fixtureDay(b) || 0));
+  const today = parseDMY(raw.inGameDate);
+  return { raw, teams, players, tMap, pMap, fixtures, today, user: raw.userTeamId, standings: raw.standings || [], standingsComp: raw.standingsComp || '', tables: raw.leagueTables || [], lineup: raw.lineup || null };
+}
+const clubPlayers = (tid) => D.players.filter((p) => p.tid === tid);
+
+/* ---------- navigation ---------- */
+const TITLES = { hub: 'Quản lý CLB', squad: 'Đội hình', fixtures: 'Lịch đấu', market: 'Thị trường', settings: 'Cài đặt', contracts: 'Hợp đồng', loans: 'Cho mượn', stats: 'Thống kê đội' };
+const SUBPAGES = { contracts: 'hub', loans: 'hub', stats: 'hub' };
+function go(p) {
+  page = p; tab = SUBPAGES[p] || p;
+  document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + p));
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
+  $('back').classList.toggle('on', Boolean(SUBPAGES[p]));
+  $('title').firstChild.textContent = TITLES[p] || 'Career Deck';
+  clearSelection();
+  $('view').scrollTop = 0;
+  render(p);
+}
+function render(p) {
+  if (!D) return;
+  ({ hub: renderHub, squad: renderSquad, fixtures: renderFixtures, market: renderMarket, settings: renderSettings, contracts: renderContracts, loans: renderLoans, stats: renderStats }[p] || (() => {}))();
+}
+
+/* ---------- hub ---------- */
+function userRow() { return D.standings.find((r) => r.teamid === D.user); }
+function renderHub() {
+  const club = D.tMap.get(D.user);
+  $('hub-crest').outerHTML = crest(club?.nm, D.user).replace('class="crest"', 'class="crest" id="hub-crest"');
+  $('hub-club').textContent = club?.nm || 'CLB của bạn';
+  $('hub-league').textContent = [D.standingsComp || club?.lg, D.raw.inGameDate].filter(Boolean).join(' • ');
+  const r = userRow(); const rank = r ? D.standings.indexOf(r) + 1 : null;
+  $('k-rank').textContent = rank ? `${rank}/${D.standings.length}` : '--';
+  $('k-pts').textContent = r ? r.pts : '--';
+  const xi = (D.lineup?.slots || []).map((s) => D.pMap.get(s.playerid)).filter(Boolean);
+  $('k-ovr').textContent = xi.length ? Math.round(xi.reduce((a, p) => a + p.ovr, 0) / xi.length) : (club ? Math.round(club.ovr) : '--');
+
+  const nx = D.raw.nextFixture || D.fixtures.find((f) => !isPlayed(f));
+  const last5 = D.fixtures.filter(isPlayed).slice(-5);
+  let html = '';
+  if (nx) {
+    const day = fixtureDay(nx); const left = day != null && D.today != null ? Math.round((day - D.today) / 86400000) : null;
+    const leftTxt = left == null ? '' : left <= 0 ? 'Hôm nay' : left === 1 ? 'Ngày mai' : `Còn ${left} ngày`;
+    const tOvr = (id) => { const t = D.tMap.get(id); return t ? Math.round(t.ovr) : '--'; };
+    html += `<div class="row sb"><span class="h2">Trận kế tiếp</span><span class="pos" style="color:var(--ac)">${esc(leftTxt)}</span></div>
+      <div class="muted sm" style="margin-top:4px">${esc(nx.comp || '')} • ${esc(nx.date || '')}${nx.time ? ' • ' + esc(nx.time) : ''}</div>
+      <div class="vs"><div class="t">${crest(nx.homeName, nx.homeId)}<span>${esc(nx.homeName)}</span><small>OVR ${tOvr(nx.homeId)}</small></div><div class="mid">VS</div>
+      <div class="t">${crest(nx.awayName, nx.awayId)}<span>${esc(nx.awayName)}</span><small>OVR ${tOvr(nx.awayId)}</small></div></div>`;
+  } else html += '<div class="empty">Chưa có lịch thi đấu. Chạy game kèm Live Editor để đồng bộ.</div>';
+  if (last5.length) {
+    html += '<div class="form">' + last5.map((f) => {
+      const me = f.homeId === D.user ? [f.homeScore, f.awayScore] : [f.awayScore, f.homeScore];
+      const k = me[0] > me[1] ? 'W' : me[0] < me[1] ? 'L' : 'D';
+      return `<span class="${k}" title="${esc(f.homeName + ' - ' + f.awayName)}">${{ W: 'T', D: 'H', L: 'B' }[k]} ${f.homeScore}-${f.awayScore}</span>`;
+    }).join('') + '</div>';
+  }
+  $('hub-match').innerHTML = html;
+
+  const squad = clubPlayers(D.user);
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+  const expiring = squad.filter((p) => p.con && p.con <= year + 1).length;
+  const loansOut = D.players.filter((p) => p.loan && p.lf === D.user).length;
+  const lu = D.lineup;
+  const dots = (lu?.slots || []).map((s, i) => { const f = FORMS[lu.formation]?.[i]; const x = s.x ?? f?.[1] ?? .5; const y = s.y ?? f?.[2] ?? .5; return `<i style="left:${(y * 90 + 5).toFixed(1)}%;top:${(x * 80 + 10).toFixed(1)}%"></i>`; }).join('');
+  const scorers = squad.filter((p) => p.g > 0).sort((a, b) => b.g - a.g);
+  $('hub-tiles').innerHTML = `
+    <button class="tile wide" data-to="squad"><b>Đội hình</b><div class="mini">${dots}</div><span class="meta">${esc(lu?.formation || 'Chưa có đội hình từ game')} • ${squad.length} cầu thủ</span></button>
+    <button class="tile" data-to="fixtures"><b>Lịch đấu</b><span class="meta">${D.fixtures.filter((f) => !isPlayed(f)).length} trận còn lại</span><span class="ic">◷</span></button>
+    <button class="tile" data-to="fixtures" data-fx="table"><b>Bảng xếp hạng</b><span class="meta">${rank ? 'Hạng ' + rank + ' • ' + r.pts + ' điểm' : 'Chờ đồng bộ'}</span><span class="ic">≡</span></button>
+    <button class="tile" data-to="contracts"><b>Hợp đồng</b><span class="meta">${expiring} hết hạn trước ${year + 2}</span><span class="ic">✎</span></button>
+    <button class="tile" data-to="loans"><b>Cho mượn</b><span class="meta">${loansOut} cầu thủ đang cho mượn</span><span class="ic">↗</span></button>
+    <button class="tile" data-to="stats"><b>Thống kê đội</b><span class="meta">${scorers[0] ? esc(shortName(scorers[0].nm)) + ' ' + scorers[0].g + ' bàn' : 'Chưa có số liệu'}</span><span class="ic">▲</span></button>
+    <button class="tile" data-to="market"><b>Thị trường</b><span class="meta">Tìm và chiêu mộ</span><span class="ic">⇄</span></button>`;
+}
+
+/* ---------- squad (line-up manager) ---------- */
+function planKey() { return 'cd_plan_' + state.clubId; }
+function gameSignature() { return D.lineup ? D.lineup.slots.map((s) => s.playerid).join(',') + '|' + (D.lineup.subs || []).join(',') : ''; }
+function gameLineup(tid) {
+  const squad = clubPlayers(tid);
+  const ids = new Set(squad.map((p) => p.id));
+  if (tid === D.user && D.lineup && D.lineup.slots.every((s) => ids.has(s.playerid))) {
+    const formation = FORMS[D.lineup.formation] ? D.lineup.formation : (D.lineup.formation || '');
+    const xi = D.lineup.slots.map((s) => s.playerid);
+    const slotPos = D.lineup.slots.map((s, i) => ({ pos: s.pos || FORMS[formation]?.[i]?.[0] || '', x: s.x ?? FORMS[formation]?.[i]?.[1] ?? .5, y: s.y ?? FORMS[formation]?.[i]?.[2] ?? .5 }));
+    const subs = (D.lineup.subs || []).filter((id) => ids.has(id) && !xi.includes(id)).slice(0, MAX_SUBS);
+    const res = squad.filter((p) => !xi.includes(p.id) && !subs.includes(p.id)).sort((a, b) => b.ovr - a.ovr).map((p) => p.id);
+    return { formation: formation || 'Trong game', xi, subs, res, slotPos, fromGame: true };
+  }
+  return { ...autoLineup(squad, '4-3-3'), fromGame: false };
+}
+function autoLineup(squad, formation) {
+  const slots = FORMS[formation] || FORMS['4-3-3'];
+  const pool = [...squad].sort((a, b) => b.ovr - a.ovr); const used = new Set();
+  const xi = slots.map(([pos]) => {
+    const pick = pool.find((p) => !used.has(p.id) && fit(pos, p) === 'ok') || pool.find((p) => !used.has(p.id) && fit(pos, p) === 'mid') || pool.find((p) => !used.has(p.id) && p.pg !== 'GK') || pool.find((p) => !used.has(p.id));
+    if (pick) used.add(pick.id); return pick ? pick.id : 0;
+  });
+  const rest = pool.filter((p) => !used.has(p.id));
+  return { formation, xi, subs: rest.slice(0, 9).map((p) => p.id), res: rest.slice(9).map((p) => p.id), slotPos: slots.map(([pos, x, y]) => ({ pos, x, y })) };
+}
+function loadSquad() {
+  const g = gameLineup(state.clubId);
+  state.game = g;
+  let plan = null;
+  try { plan = JSON.parse(localStorage.getItem(planKey()) || 'null'); } catch {}
+  const valid = plan && plan.base === gameSignature() && Array.isArray(plan.xi) && plan.xi.length === 11;
+  if (state.mode === 'plan' && valid) {
+    const ids = new Set(clubPlayers(state.clubId).map((p) => p.id));
+    const keep = (a) => a.filter((id) => !id || ids.has(id));
+    Object.assign(state, { formation: plan.formation, xi: keep(plan.xi), subs: keep(plan.subs), slotPos: plan.slotPos });
+    const placed = new Set([...state.xi, ...state.subs]);
+    state.res = clubPlayers(state.clubId).filter((p) => !placed.has(p.id)).sort((a, b) => b.ovr - a.ovr).map((p) => p.id);
+    while (state.xi.length < 11) state.xi.push(0);
+  } else {
+    Object.assign(state, { formation: g.formation, xi: [...g.xi], subs: [...g.subs], res: [...g.res], slotPos: g.slotPos.map((s) => ({ ...s })) });
+  }
+}
+function savePlan() {
+  if (state.mode !== 'plan') return;
+  localStorage.setItem(planKey(), JSON.stringify({ base: gameSignature(), formation: state.formation, xi: state.xi, subs: state.subs, slotPos: state.slotPos }));
+}
+function renderSquad() {
+  if (!state.clubId) state.clubId = D.user || D.teams[0]?.id || 0;
+  const sel = $('sq-club');
+  if (!sel.options.length) {
+    const sorted = [...D.teams].sort((a, b) => (b.id === D.user) - (a.id === D.user) || a.nm.localeCompare(b.nm));
+    sel.innerHTML = sorted.map((t) => `<option value="${t.id}">${esc(t.nm)}${t.id === D.user ? ' (CLB của bạn)' : ''}</option>`).join('');
+  }
+  sel.value = String(state.clubId);
+  loadSquad();
+  drawSquad();
+}
+function drawSquad() {
+  const editable = state.mode === 'plan';
+  const formSel = $('sq-form');
+  const forms = Object.keys(FORMS); if (!forms.includes(state.formation)) forms.unshift(state.formation);
+  formSel.innerHTML = forms.map((f) => `<option${f === state.formation ? ' selected' : ''}>${esc(f)}</option>`).join('');
+  formSel.disabled = !editable;
+  document.querySelectorAll('#sq-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.mode));
+
+  const g = state.game;
+  let banner = '';
+  if (state.mode === 'game') {
+    banner = g.fromGame
+      ? '<div class="banner info">Đội hình đang dùng trong game (đồng bộ lần cuối). Chuyển sang "Kế hoạch của tôi" để kéo thả thử đội hình khác.</div>'
+      : `<div class="banner">${state.clubId === D.user ? 'Chưa đọc được đội hình từ game: hãy khởi động lại game kèm Live Editor (script mới) rồi cho qua 1 ngày. Tạm thời hiện đội hình xếp theo OVR.' : 'CLB khác: hiện đội hình xếp tự động theo OVR.'}</div>`;
+  } else {
+    banner = '<div class="banner info">Kéo thả cầu thủ (giữ vào vòng tròn hoặc nút ⋮⋮), hoặc chạm 1 cầu thủ rồi chạm chỗ muốn đổi. Kế hoạch chỉ lưu trên điện thoại, không ghi vào game.</div>';
+  }
+  $('sq-banner').innerHTML = banner;
+
+  // pitch
+  const lines = '<div class="ln" style="left:6%;right:6%;top:3%;bottom:3%"></div><div class="ln" style="left:6%;right:6%;top:50%;height:0;border-width:2px 0 0"></div><div class="ln" style="left:50%;top:50%;width:22%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)"></div><div class="ln" style="left:28%;right:28%;bottom:3%;height:14%"></div><div class="ln" style="left:28%;right:28%;top:3%;height:14%"></div>';
+  const gameXI = g.xi;
+  $('pitch').innerHTML = lines + state.slotPos.map((s, i) => {
+    const p = D.pMap.get(state.xi[i]);
+    const f = p ? fit(s.pos, p) : 'bad';
+    const changed = state.mode === 'plan' && state.xi[i] !== gameXI[i];
+    const sel = state.selected && state.selected.pid === state.xi[i] && p ? ' sel' : '';
+    return `<div class="slot fit-${f}${p ? '' : ' emptyslot'}${sel}" data-slot="${i}" ${p ? `data-pid="${p.id}"` : ''} style="left:${(s.x * 88 + 6).toFixed(1)}%;top:${((1 - s.y) * 88 + 6).toFixed(1)}%">
+      ${changed ? '<span class="chg"></span>' : ''}<div class="dot">${p ? p.ovr : '+'}</div><div class="nm">${p ? esc(shortName(p.nm)) : 'Trống'}</div><div class="ps">${esc(s.pos)}</div></div>`;
+  }).join('');
+
+  // summary
+  const xiP = state.xi.map((id) => D.pMap.get(id)).filter(Boolean);
+  const avg = xiP.length ? (xiP.reduce((a, p) => a + p.ovr, 0) / xiP.length).toFixed(1) : '--';
+  const age = xiP.length ? (xiP.reduce((a, p) => a + (p.age > 0 ? p.age : 0), 0) / xiP.filter((p) => p.age > 0).length || 0).toFixed(1) : '--';
+  const misfit = state.slotPos.filter((s, i) => fit(s.pos, D.pMap.get(state.xi[i])) !== 'ok').length;
+  $('sq-sum').innerHTML = `<div class="kpi"><b>${avg}</b><span>OVR TB</span></div><div class="kpi"><b>${age}</b><span>Tuổi TB</span></div><div class="kpi"><b>${state.subs.length}</b><span>Dự bị</span></div><div class="kpi"><b style="color:${misfit ? 'var(--warn)' : 'var(--ok)'}">${misfit}</b><span>Ngoài sở trường</span></div>`;
+
+  const row = (id, zone) => {
+    const p = D.pMap.get(id); if (!p) return '';
+    const sel = state.selected && state.selected.pid === id ? ' sel' : '';
+    const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+    const tags = (p.con && p.con <= year ? '<span class="tag w">Hết HĐ</span>' : '');
+    return `<div class="prow${sel}" data-pid="${id}" data-zone="${zone}">${editable ? '<div class="grip" data-grip>⋮⋮</div>' : ''}${posBadge(p.pos)}
+      <div class="info"><b>${esc(p.nm)}</b><span>${p.age > 0 ? p.age + ' tuổi • ' : ''}${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}</span></div>${tags}${ovrBadge(p.ovr)}</div>`;
+  };
+  $('z-subs').innerHTML = `<div class="zh"><b>Dự bị</b><span class="muted sm">${state.subs.length}/${MAX_SUBS}</span></div>` + (state.subs.map((id) => row(id, 'subs')).join('') || '<div class="empty sm">Kéo cầu thủ vào đây</div>');
+  $('z-res').innerHTML = `<div class="zh"><b>Dự trữ</b><span class="muted sm">${state.res.length}</span></div>` + (state.res.map((id) => row(id, 'res')).join('') || '<div class="empty sm">Không có</div>');
+  const out = D.players.filter((p) => p.loan && p.lf === state.clubId);
+  $('z-loan').style.display = out.length ? '' : 'none';
+  $('z-loan').innerHTML = `<div class="zh"><b>Đang cho mượn</b><span class="muted sm">${out.length}</span></div>` + out.map((p) => `<div class="prow" data-info="${p.id}">${posBadge(p.pos)}<div class="info"><b>${esc(p.nm)}</b><span>${esc(D.tMap.get(p.tid)?.nm || '')} • ${p.ap} trận • ${p.g} bàn</span></div>${ovrBadge(p.ovr)}</div>`).join('');
+  $('sq-tools').style.display = editable ? 'flex' : 'none';
+}
+
+/* moving players */
+function locate(pid) {
+  let i = state.xi.indexOf(pid); if (i >= 0) return { g: 'xi', i };
+  i = state.subs.indexOf(pid); if (i >= 0) return { g: 'subs', i };
+  i = state.res.indexOf(pid); if (i >= 0) return { g: 'res', i };
+  return null;
+}
+function arr(g) { return g === 'xi' ? state.xi : g === 'subs' ? state.subs : state.res; }
+function applyMove(pid, target) {
+  const from = locate(pid); if (!from || !target) return false;
+  if (target.slot != null) {
+    const other = state.xi[target.slot];
+    if (other === pid) return false;
+    if (from.g === 'xi') { state.xi[target.slot] = pid; state.xi[from.i] = other || 0; }
+    else { state.xi[target.slot] = pid; if (other) arr(from.g)[from.i] = other; else arr(from.g).splice(from.i, 1); }
+  } else if (target.pid != null) {
+    const to = locate(target.pid); if (!to || target.pid === pid) return false;
+    arr(from.g)[from.i] = target.pid; arr(to.g)[to.i] = pid;
+  } else if (target.zone) {
+    if (from.g === target.zone) return false;
+    if (from.g === 'xi') { toast('Kéo một cầu thủ dự bị vào vị trí này để thay người.'); return false; }
+    if (target.zone === 'subs' && state.subs.length >= MAX_SUBS) { toast(`Tối đa ${MAX_SUBS} dự bị.`); return false; }
+    arr(from.g).splice(from.i, 1); arr(target.zone).push(pid);
+  } else return false;
+  savePlan(); drawSquad(); return true;
+}
+function startPlan() {
+  if (state.mode === 'plan') return true;
+  state.mode = 'plan'; savePlan(); toast('Đã chuyển sang "Kế hoạch của tôi".'); return true;
+}
+
+/* selection (tap-to-swap) */
+function clearSelection() { state.selected = null; $('actionbar').classList.remove('on'); document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel')); }
+function selectPlayer(pid) {
+  state.selected = { pid };
+  const p = D.pMap.get(pid);
+  $('ab-text').textContent = state.mode === 'plan' ? `${shortName(p.nm)}: chạm chỗ muốn đổi` : shortName(p.nm);
+  $('actionbar').classList.add('on');
+  document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+  document.querySelectorAll(`[data-pid="${pid}"]`).forEach((e) => e.classList.add('sel'));
+}
+function targetFromEl(el) {
+  if (!el) return null;
+  const slot = el.closest('[data-slot]'); if (slot) return { slot: Number(slot.dataset.slot) };
+  const prow = el.closest('.prow[data-pid]'); if (prow) return { pid: Number(prow.dataset.pid) };
+  const zone = el.closest('.zone[data-zone]'); if (zone) return { zone: zone.dataset.zone };
+  return null;
+}
+
+/* drag & drop (pointer events: touch + mouse) */
+let drag = null;
+function onDown(e) {
+  if (page !== 'squad' || e.button > 0) return;
+  const grip = e.target.closest('[data-grip]');
+  const slot = e.target.closest('.slot[data-pid]');
+  const src = grip ? grip.closest('.prow[data-pid]') : slot;
+  if (!src || state.mode !== 'plan') return;
+  drag = { pid: Number(src.dataset.pid), x: e.clientX, y: e.clientY, on: false, ghost: null, hi: null, pointer: e.pointerId };
+  if (grip) startDrag(e);
+}
+function startDrag(e) {
+  drag.on = true;
+  const p = D.pMap.get(drag.pid);
+  drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost';
+  drag.ghost.textContent = `${p.ovr}  ${shortName(p.nm)}`;
+  document.body.appendChild(drag.ghost);
+  moveGhost(e);
+  if (navigator.vibrate) navigator.vibrate(12);
+}
+function moveGhost(e) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; }
+function onMove(e) {
+  if (!drag) return;
+  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) startDrag(e); else return; }
+  e.preventDefault();
+  moveGhost(e);
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const t = el && (el.closest('[data-slot]') || el.closest('.prow[data-pid]') || el.closest('.zone[data-zone]'));
+  if (drag.hi !== t) { drag.hi?.classList.remove('drop-hi'); t?.classList.add('drop-hi'); drag.hi = t; }
+  // auto-scroll near the edges
+  const v = $('view').getBoundingClientRect();
+  if (e.clientY < v.top + 50) $('view').scrollTop -= 12; else if (e.clientY > v.bottom - 90) $('view').scrollTop += 12;
+}
+function onUp(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.on) return; // plain tap: handled by click
+  d.ghost.remove(); d.hi?.classList.remove('drop-hi');
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  applyMove(d.pid, targetFromEl(el));
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 50);
+}
+let suppressClick = false;
+
+function onSquadClick(e) {
+  if (suppressClick) return;
+  if (e.target.closest('[data-grip]')) return;
+  const info = e.target.closest('[data-info]');
+  if (info) { openPlayer(D.pMap.get(Number(info.dataset.info))); return; }
+  const t = targetFromEl(e.target);
+  const pidEl = e.target.closest('[data-pid]');
+  if (state.selected && state.mode === 'plan' && t) {
+    const pid = state.selected.pid;
+    clearSelection();
+    if ((t.pid === pid) || (t.slot != null && state.xi[t.slot] === pid)) { openPlayer(D.pMap.get(pid)); return; }
+    applyMove(pid, t); return;
+  }
+  if (pidEl) {
+    const pid = Number(pidEl.dataset.pid);
+    if (state.mode === 'game') { openPlayer(D.pMap.get(pid)); return; }
+    selectPlayer(pid);
+  }
+}
+
+/* ---------- player sheet & commands ---------- */
+function openSheet(html) { $('sheet').innerHTML = html; $('sheet-bg').classList.add('on'); }
+function closeSheet() { $('sheet-bg').classList.remove('on'); }
+function openPlayer(p) {
+  if (!p) return;
+  const club = D.tMap.get(p.tid);
+  const actions = [];
+  if (D.user && p.tid === D.user) actions.push(['EXTEND_CONTRACT', '✎ Gia hạn hợp đồng +2 năm', { years: 2 }]);
+  if (D.user && p.loan && p.lf === D.user) actions.push(['RECALL_LOAN', '↩ Gọi về từ cho mượn', {}]);
+  if (D.user && p.tid !== D.user && !p.fem) actions.push(['TRANSFER', `⇄ Đưa về ${D.tMap.get(D.user)?.nm || 'CLB của bạn'} (miễn phí, HĐ 3 năm)`, { teamid: D.user }]);
+  openSheet(`
+    <div class="row sb"><div class="row">${posBadge(p.pos)}<b style="font-size:17px">${esc(p.nm)}</b></div><button class="iconbtn" data-close>✕</button></div>
+    <div class="muted sm">${esc(club?.nm || 'Tự do')}${p.loan && p.lf ? ' • mượn từ ' + esc(D.tMap.get(p.lf)?.nm || '') : ''}${p.nat ? ' • ' + esc(p.nat) : ''}</div>
+    <div class="stats"><div><b>${p.ovr}</b><span>OVR</span></div><div><b>${p.pot}</b><span>Tiềm năng</span></div><div><b>${p.age > 0 ? p.age : '-'}</b><span>Tuổi</span></div><div><b>${p.con || '-'}</b><span>Hết HĐ</span></div></div>
+    <div class="stats"><div><b>${p.ap}</b><span>Trận</span></div><div><b>${p.g}</b><span>Bàn</span></div><div><b>${p.as >= 0 ? p.as : '-'}</b><span>Kiến tạo</span></div><div><b>${p.avg != null ? Number(p.avg).toFixed(2) : '-'}</b><span>Điểm TB</span></div></div>
+    <div class="muted sm">Kỹ thuật ${p.sm}★ • Chân không thuận ${p.wf}★${p.jn > 0 ? ' • Số áo ' + p.jn : ''}</div>
+    ${actions.map(([a, label], i) => `<button class="btn${a === 'TRANSFER' ? '' : ' ghost'}" data-act="${i}">${esc(label)}</button>`).join('')}
+    ${actions.length ? '<div class="muted sm">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>' : ''}`);
+  $('sheet').querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const [action, label, extra] = actions[Number(b.dataset.act)];
+    openSheet(`<b style="font-size:16px">Xác nhận</b><div>${esc(label)}<br><span class="muted">${esc(p.nm)}</span></div>
+      <div class="muted sm">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>
+      <div class="row"><button class="btn ghost" data-close style="flex:1">Huỷ</button><button class="btn" id="cf-ok" style="flex:1">Gửi lệnh</button></div>`);
+    $('cf-ok').addEventListener('click', () => { closeSheet(); sendCommand({ action, playerid: p.id, ...extra }); });
+  }));
+}
+
+function getQueue() { try { const q = JSON.parse(localStorage.getItem('cd_pending_cmds') || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } }
+function setQueue(q) { localStorage.setItem('cd_pending_cmds', JSON.stringify(q)); if (page === 'settings') renderSettings(); }
+let flushing = null;
+async function flushCommandQueue() {
+  if (flushing) return flushing;
+  if (!getQueue().length) return true;
+  const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  const token = localStorage.getItem('cd_gh_token');
+  if (!token || !navigator.onLine) return false;
+  flushing = (async () => {
+    const api = 'https://api.github.com/repos/' + repo.split('/').map(encodeURIComponent).join('/') + '/contents/data/mobile-commands.json';
+    const headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token };
+    try {
+      let sent = 0; let batch = getQueue();
+      while (batch.length) {
+        const res = await fetch(api + '?ref=main', { headers, cache: 'no-store' });
+        let sha; let existing = [];
+        if (res.ok) {
+          const file = await res.json(); sha = file.sha;
+          const bytes = Uint8Array.from(atob(file.content.replace(/\n/g, '')), (c) => c.charCodeAt(0));
+          existing = JSON.parse(new TextDecoder().decode(bytes)).commands || [];
+        } else if (res.status !== 404) throw new Error('HTTP ' + res.status);
+        const bytes = new TextEncoder().encode(JSON.stringify({ commands: [...existing, ...batch], updatedAt: new Date().toISOString() }, null, 2));
+        const content = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+        const put = await fetch(api, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Queue ' + batch.length + ' mobile cmd(s)', content, branch: 'main', ...(sha ? { sha } : {}) }) });
+        if (!put.ok) throw new Error('HTTP ' + put.status);
+        sent += batch.length; batch = getQueue().slice(batch.length); setQueue(batch);
       }
-    }
+      toast(`Đã gửi ${sent} lệnh. Lệnh chạy ở lần đồng bộ kế tiếp.`); return true;
+    } catch { toast(`Đã lưu ${getQueue().length} lệnh chờ gửi.`); return false; }
+  })();
+  try { return await flushing; } finally { flushing = null; }
+}
+function sendCommand(cmd) {
+  const q = getQueue(); q.push({ ...cmd, ts: Date.now() }); setQueue(q);
+  if (!localStorage.getItem('cd_gh_token')) { toast('Đã lưu lệnh. Nhập Token ở Cài đặt để gửi.'); return; }
+  flushCommandQueue();
+}
 
-    async function sendCommand(cmd) {
-      const q = getLocalQueue();
-      q.push({ ...cmd, ts: Date.now() });
-      setLocalQueue(q);
-      return flushCommandQueue();
-    }
+/* ---------- fixtures ---------- */
+function fxRow(f) {
+  const played = isPlayed(f);
+  const u = (id) => (id === D.user ? ' u' : '');
+  return `<div class="li" style="flex-direction:column;align-items:stretch;gap:4px"><div class="row sb muted sm"><span>${esc(f.comp || '')}</span><span>${esc(f.date || '')}${f.time ? ' • ' + esc(f.time) : ''}</span></div>
+    <div class="fx me"><div class="tm${u(f.homeId)}" style="text-align:right">${esc(f.homeName)}</div><div class="sc">${played ? `${f.homeScore} - ${f.awayScore}` : 'vs'}</div><div class="tm${u(f.awayId)}" style="text-align:left">${esc(f.awayName)}</div></div></div>`;
+}
+function renderFixtures() {
+  document.querySelectorAll('#fx-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.fxMode));
+  if (state.fxMode === 'table') {
+    const tables = [{ comp: D.standingsComp || 'Giải chính', rows: D.standings }, ...D.tables.filter((t) => t.comp !== D.standingsComp && t.rows.length)];
+    const t = tables[state.fxTable] || tables[0];
+    $('fx-body').innerHTML = `<div class="chips">${tables.map((x, i) => `<button class="chip${i === state.fxTable ? ' on' : ''}" data-tb="${i}">${esc(x.comp || 'Giải ' + (i + 1))}</button>`).join('')}</div>
+      <div class="card" style="padding:4px 6px">${t && t.rows.length ? `<table><thead><tr><th>#</th><th>CLB</th><th class="num">Tr</th><th class="num">T-H-B</th><th class="num">HS</th><th class="num">Đ</th></tr></thead><tbody>${t.rows.map((r, i) => `<tr class="${r.teamid === D.user ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.teamName)}</td><td class="num">${r.played}</td><td class="num">${r.w}-${r.d}-${r.l}</td><td class="num">${r.gd > 0 ? '+' + r.gd : r.gd}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có bảng xếp hạng.</div>'}</div>`;
+    return;
+  }
+  const list = state.fxMode === 'next' ? D.fixtures.filter((f) => !isPlayed(f)) : D.fixtures.filter(isPlayed).reverse();
+  $('fx-body').innerHTML = `<div class="card list">${list.map(fxRow).join('') || '<div class="empty">Không có trận nào.</div>'}</div>`;
+}
 
-    function bestXI(tid, form) {
-      const slots = FORMS[form] || FORMS['4-2-3-1'];
-      const sq = D.players.filter((p) => p.tid === tid).sort((a, b) => b.ovr - a.ovr);
-      const used = new Set();
-      return slots.map((s) => {
-        const pick = sq.find((p) => !used.has(p.id) && p.pos === s.p) || sq.find((p) => !used.has(p.id) && p.pg === s.g) || sq.find((p) => !used.has(p.id));
-        if (pick) { used.add(pick.id); return pick.id; }
-        return 0;
-      });
-    }
+/* ---------- contracts / loans / stats ---------- */
+function plainRow(p, right, extra = '') { return `<div class="li" data-info="${p.id}">${posBadge(p.pos)}<div class="grow"><b>${esc(p.nm)}</b><span>${extra}</span></div>${right}</div>`; }
+function renderContracts() {
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+  const sq = clubPlayers(D.user).sort((a, b) => (a.con || 9999) - (b.con || 9999) || b.ovr - a.ovr);
+  $('ct-list').innerHTML = sq.map((p) => plainRow(p, `<span class="pos" style="color:${p.con && p.con <= year ? 'var(--bad)' : p.con <= year + 1 ? 'var(--warn)' : 'var(--mt)'}">${p.con || '-'}</span>`, `${p.age > 0 ? p.age + ' tuổi • ' : ''}OVR ${p.ovr} • POT ${p.pot}`)).join('') || '<div class="empty">Không có dữ liệu.</div>';
+}
+function renderLoans() {
+  document.querySelectorAll('#ln-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.lnMode));
+  const list = state.lnMode === 'out' ? D.players.filter((p) => p.loan && p.lf === D.user) : D.players.filter((p) => p.loan && p.tid === D.user);
+  $('ln-list').innerHTML = list.sort((a, b) => b.ovr - a.ovr).map((p) => plainRow(p, ovrBadge(p.ovr),
+    `${esc(state.lnMode === 'out' ? (D.tMap.get(p.tid)?.nm || '') : 'từ ' + (D.tMap.get(p.lf)?.nm || '?'))} • ${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}${p.avg != null ? ' • ' + Number(p.avg).toFixed(2) : ''}`)).join('') || '<div class="empty">Không có cầu thủ nào.</div>';
+}
+function renderStats() {
+  document.querySelectorAll('#st-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.stMode));
+  const k = state.stMode;
+  const val = (p) => (k === 'goals' ? p.g : k === 'assists' ? Math.max(0, p.as) : k === 'apps' ? p.ap : (p.avg ?? 0));
+  const list = clubPlayers(D.user).filter((p) => val(p) > 0).sort((a, b) => val(b) - val(a));
+  $('st-list').innerHTML = list.map((p, i) => plainRow(p, `<b style="font-size:17px">${k === 'avg' ? Number(val(p)).toFixed(2) : val(p)}</b>`, `#${i + 1} • ${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}`)).join('') || '<div class="empty">Chưa có số liệu mùa này.</div>';
+}
 
-    function renderPitch() {
-      const slots = FORMS[formation] || FORMS['4-2-3-1'];
-      const list = xi.map((id) => D.pMap.get(id)).filter(Boolean);
-      const avg = list.length ? Math.round(list.reduce((s, p) => s + p.ovr, 0) / list.length) : 0;
-      $('t-xi').textContent = avg || '--';
-      $('t-form').textContent = formation;
-      $('pitch').innerHTML = slots.map((s, i) => {
-        const p = D.pMap.get(xi[i]);
-        const nm = p ? p.nm.split(' ').slice(-1)[0] : '-';
-        return `<div class="slot" data-i="${i}" style="left:${s.x}%;top:${s.y}%"><div class="s-ovr">${p ? p.ovr : '--'}</div><div class="s-nm">${esc(nm)}</div><div class="s-ps">${s.p}</div></div>`;
-      }).join('');
-      $('pitch').querySelectorAll('.slot').forEach((el) => el.addEventListener('click', () => openSlotPicker(Number(el.dataset.i))));
-    }
+/* ---------- market ---------- */
+function renderMarket() {
+  document.querySelectorAll('#mk-chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === state.mkFilter));
+  const q = $('mk-q').value.trim().toLowerCase(); const pos = $('mk-pos').value; const sort = $('mk-sort').value;
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0; const f = state.mkFilter;
+  const out = [];
+  for (const p of D.players) {
+    if (!genderOk(p) || (pos !== 'ALL' && p.pg !== pos)) continue;
+    if (f === 'wk' && !(p.age > 0 && p.age <= 21 && p.pot >= 85)) continue;
+    if (f === 'pot' && p.pot < 88) continue;
+    if (f === 'fa' && !p.fa) continue;
+    if (f === 'exp' && !(p.con && p.con <= year)) continue;
+    if (q && !p.nm.toLowerCase().includes(q) && !(D.tMap.get(p.tid)?.nm || '').toLowerCase().includes(q)) continue;
+    out.push(p);
+  }
+  out.sort(sort === 'ovr' ? (a, b) => b.ovr - a.ovr : sort === 'age' ? (a, b) => (a.age < 0) - (b.age < 0) || a.age - b.age || b.pot - a.pot : (a, b) => b.pot - a.pot || b.ovr - a.ovr);
+  const shown = out.slice(0, state.mkLimit);
+  $('mk-list').innerHTML = (shown.map((p) => plainRow(p, `${ovrBadge(p.ovr)}<span class="ovr ${tier(p.pot)}" style="opacity:.8">${p.pot}</span>`, `${esc(D.tMap.get(p.tid)?.nm || 'Tự do')} • ${p.age > 0 ? p.age + ' tuổi' : ''}${p.con ? ' • HĐ ' + p.con : ''}`)).join('') || '<div class="empty">Không tìm thấy cầu thủ.</div>')
+    + (out.length > shown.length ? `<button class="btn ghost" id="mk-more" style="width:100%;margin-top:8px">Xem thêm (${shown.length}/${out.length})</button>` : '');
+}
 
-    function openSlotPicker(idx) {
-      const sq = D.players.filter((p) => p.tid === clubId).sort((a, b) => b.ovr - a.ovr);
-      $('m-title').textContent = `Chọn cầu thủ (${FORMS[formation][idx].p})`;
-      $('m-body').innerHTML = `<table><tbody>${sq.map((p) => `<tr data-id="${p.id}" style="cursor:pointer"><td><strong>${esc(p.nm)}</strong></td><td><span class="p p-${p.pg}">${p.pos}</span></td><td><span class="b b-ovr">${p.ovr}</span></td><td><span class="b ${pc(p.pot)}">${p.pot}</span></td></tr>`).join('')}</tbody></table>`;
-      $('m-body').querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => {
-        const id = Number(tr.dataset.id);
-        const old = xi.indexOf(id);
-        if (old !== -1 && old !== idx) xi[old] = xi[idx];
-        xi[idx] = id;
-        renderPitch();
-        $('modal').classList.remove('on');
-      }));
-      $('modal').classList.add('on');
-    }
+/* ---------- settings ---------- */
+const CMD_LABEL = { EXTEND_CONTRACT: 'Gia hạn HĐ', RECALL_LOAN: 'Gọi về', TRANSFER: 'Chiêu mộ' };
+function renderSettings() {
+  $('gh-repo').value = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  $('gh-tok').value = localStorage.getItem('cd_gh_token') || '';
+  const q = getQueue();
+  $('q-list').innerHTML = q.map((c) => `<div class="li"><div class="grow"><b>${esc(CMD_LABEL[c.action] || c.action)}</b><span>${esc(D?.pMap.get(c.playerid)?.nm || '#' + c.playerid)} • ${new Date(c.ts).toLocaleString('vi-VN')}</span></div></div>`).join('') || '<div class="empty sm">Không có lệnh chờ.</div>';
+  if (D) $('data-meta').innerHTML = `Dữ liệu: ${esc(D.raw.fileName || '')}<br>Cập nhật lúc ${esc(D.raw.updatedAt ? new Date(D.raw.updatedAt).toLocaleString('vi-VN') : '-')} • ${D.players.length.toLocaleString('vi-VN')} cầu thủ`;
+}
 
-    function openPlayerActions(p, isScout) {
-      $('m-title').textContent = `${p.nm} (${p.pos} • ${p.ovr}/${p.pot})`;
-      const btns = [];
-      const my = D.userTeamId;
-      if (my && p.tid === my) btns.push(`<button class="btn" id="act-ext">📝 Gia hạn hợp đồng +2 năm</button>`);
-      if (my && p.loan && p.lf === my) btns.push(`<button class="btn s" id="act-rec">↩️ Gọi về từ cho mượn</button>`);
-      if (isScout && my && p.tid !== my) btns.push(`<button class="btn" id="act-buy">🛒 Đưa về ${esc(D.tMap.get(my)?.nm || 'CLB của bạn')} (miễn phí, hợp đồng 3 năm)</button>`);
-      if (!btns.length) btns.push(`<div class="sub">Chỉ thao tác được với cầu thủ của CLB bạn đang dẫn dắt.</div>`);
-      else btns.push(`<div class="sub">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>`);
-      $('m-body').innerHTML = `<div class="sub">CLB: ${esc(p.tNm)} • Tuổi: ${p.age > 0 ? p.age : '-'} • HĐ: ${p.con || '-'}</div>` + btns.join('');
-      if ($('act-ext')) $('act-ext').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'EXTEND_CONTRACT', playerid: p.id, years: 2 }); });
-      if ($('act-rec')) $('act-rec').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'RECALL_LOAN', playerid: p.id }); });
-      if ($('act-buy')) $('act-buy').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'TRANSFER', playerid: p.id, teamid: D.userTeamId }); });
-      $('modal').classList.add('on');
-    }
+/* ---------- load ---------- */
+async function load() {
+  $('loading').style.display = 'flex';
+  document.querySelectorAll('.page').forEach((s) => s.classList.remove('on'));
+  try {
+    const res = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    D = loadData(await res.json());
+    const club = D.tMap.get(D.user);
+    $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}`;
+    $('loading').style.display = 'none';
+    $('sq-club').innerHTML = '';
+    state.clubId = D.user || D.teams[0]?.id || 0;
+    go(page);
+  } catch (err) {
+    $('loading').innerHTML = `<div>Chưa có dữ liệu (${esc(err.message)}).</div><button class="btn" onclick="load()">Thử lại</button>`;
+  }
+}
 
-    function renderSquad() {
-      const sq = D.players.filter((p) => p.tid === clubId).sort((a, b) => b.ovr - a.ovr);
-      $('sq-body').innerHTML = sq.map((p) => `<tr data-id="${p.id}" style="cursor:pointer"><td><strong>${esc(p.nm)}</strong><span class="sub">${p.sm}★/${p.wf}★ • ${p.ap} trận, ${p.g} bàn${p.as >= 0 ? ', ' + p.as + ' kiến tạo' : ''}${p.loan ? ' • cho mượn' : ''}</span></td><td><span class="p p-${p.pg}">${p.pos}</span></td><td>${p.age > 0 ? p.age : '-'}</td><td><span class="b b-ovr">${p.ovr}</span></td><td><span class="b ${pc(p.pot)}">${p.pot}</span></td><td class="${p.gr > 0 ? 'gr' : ''}">${p.gr > 0 ? '+' + p.gr : p.gr}</td></tr>`).join('');
-      $('sq-body').querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => openPlayerActions(D.pMap.get(Number(tr.dataset.id)), false)));
-    }
-
-    function renderHub() {
-      // Unplayed: played === false (v3.1) or score -1 / 255 (older data); never fall back to an old game
-      const unplayed = (f) => f.played === false || f.homeScore == null || f.homeScore < 0 || f.homeScore >= 255;
-      const fxs = [...(D.fixtures || [])].sort((a, b) => (a.dateNum || Number(a.date) || 0) - (b.dateNum || Number(b.date) || 0));
-      const nextFx = D.nextFixture || fxs.find(unplayed);
-      if (nextFx) {
-        $('fx-comp').textContent = nextFx.comp;
-        $('fx-date').textContent = fmtDate(nextFx.date) || D.inGameDate || '--';
-        $('fx-home').textContent = nextFx.homeName;
-        $('fx-away').textContent = nextFx.awayName;
-        $('fx-h-ovr').textContent = `OVR ${Math.round(D.tMap.get(nextFx.homeId)?.ovr || 0) || '--'}`;
-        $('fx-a-ovr').textContent = `OVR ${Math.round(D.tMap.get(nextFx.awayId)?.ovr || 0) || '--'}`;
-      } else {
-        const my = D.tMap.get(clubId);
-        $('fx-comp').textContent = my?.lg || 'Career Mode';
-        $('fx-date').textContent = D.inGameDate || '--';
-        $('fx-home').textContent = my?.nm || '--';
-        $('fx-away').textContent = 'Chờ lịch từ game';
-      }
-
-      const st = D.standings || [];
-      $('st-comp').textContent = D.standingsComp ? `Bảng xếp hạng • ${D.standingsComp}` : 'Bảng xếp hạng';
-      const myRank = st.findIndex((s) => s.teamid === clubId);
-      if (myRank !== -1) {
-        $('t-rank').textContent = `#${myRank + 1}/${st.length}`;
-        $('t-pts').textContent = `${st[myRank].pts}đ • ${st[myRank].w}W-${st[myRank].d}D-${st[myRank].l}L`;
-      } else {
-        $('t-rank').textContent = '--';
-        $('t-pts').textContent = 'Chờ đồng bộ';
-      }
-      $('st-body').innerHTML = st.length
-        ? st.map((s, i) => `<tr style="${s.teamid === clubId ? 'background:rgba(16,185,129,.12)' : ''}"><td>${i + 1}</td><td><strong>${esc(s.teamName)}</strong></td><td>${s.played}</td><td>${s.gd > 0 ? '+' + s.gd : s.gd}</td><td><strong>${s.pts}</strong></td></tr>`).join('')
-        : '<tr><td colspan="5" style="text-align:center;color:var(--mt);padding:16px">Chạy game + Live Editor để đồng bộ BXH thật</td></tr>';
-
-      $('t-wk').textContent = D.players.filter((p) => genderOk(p) && p.age > 0 && p.age <= 21 && p.pot >= 85).length;
-    }
-
-    function renderScout() {
-      const q = $('sc-q').value.trim().toLowerCase(), pos = $('sc-pos').value, age = Number($('sc-age').value || 99), pot = Number($('sc-pot').value || 0);
-      const pr = document.querySelector('.chip.on')?.dataset.p;
-      const out = D.players.filter((p) => {
-        if (pr === 'fa' && !p.fa) return false;
-        if (!genderOk(p)) return false;
-        if (pos !== 'ALL' && p.pg !== pos) return false;
-        if (p.age > 0 && p.age > age) return false;
-        if (p.pot < pot) return false;
-        if (q && !p.nm.toLowerCase().includes(q) && !p.tNm.toLowerCase().includes(q)) return false;
-        return true;
-      }).sort((a, b) => (b.pot - a.pot) || (b.gr - a.gr)).slice(0, 120);
-      $('sc-body').innerHTML = out.map((p) => `<tr data-id="${p.id}" style="cursor:pointer"><td><strong>${esc(p.nm)}</strong><span class="sub">${esc(p.tNm)}</span></td><td><span class="p p-${p.pg}">${p.pos}</span></td><td>${p.age > 0 ? p.age : '-'}</td><td><span class="b b-ovr">${p.ovr}</span></td><td><span class="b ${pc(p.pot)}">${p.pot}</span></td><td class="${p.gr > 0 ? 'gr' : ''}">${p.gr > 0 ? '+' + p.gr : p.gr}</td></tr>`).join('');
-      $('sc-body').querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => openPlayerActions(D.pMap.get(Number(tr.dataset.id)), true)));
-    }
-
-    async function load() {
-      $('gh-repo').value = localStorage.getItem('cd_gh_repo') || 'minhhoang140800/fc27-career';
-      $('gh-tok').value = localStorage.getItem('cd_gh_token') || '';
-      try {
-        const raw = await (await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' })).json();
-        const tMap = new Map(), pMap = new Map();
-        const teams = (raw.teams || []).map((t) => { const o = { id: t[0], nm: t[1], lid: t[2], lg: t[3], cnt: t[4], ovr: t[5], pot: t[6] }; tMap.set(o.id, o); return o; });
-        const players = (raw.players || []).map((p) => { const o = { id: p[0], nm: p[1], tid: p[2], tNm: tMap.get(p[2])?.nm || 'Free Agent', pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1 }; pMap.set(o.id, o); return o; });
-        D = { teams, players, standings: raw.standings || [], standingsComp: raw.standingsComp || '', fixtures: raw.fixtures || [], nextFixture: raw.nextFixture || null, userTeamId: raw.userTeamId, inGameDate: raw.inGameDate || '', tMap, pMap };
-        $('meta').textContent = `${raw.fileName || 'Career Deck'} • ${players.length.toLocaleString()}`;
-        $('club-sel').innerHTML = teams.map((t) => `<option value="${t.id}">${esc(t.nm)} (${t.ovr})</option>`).join('');
-        clubId = D.userTeamId && tMap.has(D.userTeamId) ? D.userTeamId : (teams[0]?.id || 0);
-        $('club-sel').value = String(clubId);
-        xi = bestXI(clubId, formation);
-        renderHub(); renderPitch(); renderSquad(); renderScout();
-      } catch { $('meta').textContent = 'Chưa có dữ liệu'; }
-    }
-
-    document.querySelectorAll('.nbtn').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
-    document.querySelectorAll('.tile[data-go]').forEach((t) => t.addEventListener('click', () => go(t.dataset.go)));
-    $('btn-reload').addEventListener('click', load);
-    $('m-x').addEventListener('click', () => $('modal').classList.remove('on'));
-    $('club-sel').addEventListener('change', () => { clubId = Number($('club-sel').value); xi = bestXI(clubId, formation); renderHub(); renderPitch(); renderSquad(); });
-    $('form-sel').addEventListener('change', () => { formation = $('form-sel').value; xi = bestXI(clubId, formation); renderPitch(); });
-    $('btn-best').addEventListener('click', () => { xi = bestXI(clubId, formation); renderPitch(); });
-    $('btn-save-gh').addEventListener('click', () => { localStorage.setItem('cd_gh_repo', $('gh-repo').value.trim()); localStorage.setItem('cd_gh_token', $('gh-tok').value.trim()); toast('✅ Đã lưu Token'); });
-    document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
-      document.querySelectorAll('.chip').forEach((x) => x.classList.remove('on')); c.classList.add('on');
-      const p = c.dataset.p;
-      if (p === 'wk') { $('sc-age').value = 21; $('sc-pot').value = 85; }
-      else if (p === 'top') { $('sc-age').value = 35; $('sc-pot').value = 88; }
-      else { $('sc-age').value = 45; $('sc-pot').value = 50; }
-      renderScout();
-    }));
-    ['sc-q', 'sc-pos', 'sc-age', 'sc-pot'].forEach((id) => $(id).addEventListener('input', renderScout));
-    $('sc-gender').value = localStorage.getItem('cd_gender') || 'M';
-    $('sc-gender').addEventListener('change', () => { localStorage.setItem('cd_gender', $('sc-gender').value); renderScout(); renderHub(); });
-    $('t-q').textContent = getLocalQueue().length;
-    window.addEventListener('online', () => { if (getLocalQueue().length) flushCommandQueue(); });
-    load();
-  </script>
+/* ---------- events ---------- */
+document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+$('back').addEventListener('click', () => go('hub'));
+$('reload').addEventListener('click', load);
+$('hub-tiles').addEventListener('click', (e) => { const t = e.target.closest('[data-to]'); if (!t) return; if (t.dataset.fx) state.fxMode = t.dataset.fx; go(t.dataset.to); });
+$('sq-club').addEventListener('change', () => { state.clubId = Number($('sq-club').value); clearSelection(); renderSquad(); });
+$('sq-form').addEventListener('change', () => {
+  const f = $('sq-form').value; if (!FORMS[f]) return;
+  state.formation = f; state.slotPos = FORMS[f].map(([pos, x, y]) => ({ pos, x, y })); savePlan(); drawSquad();
+});
+$('sq-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.mode = b.dataset.m; clearSelection(); loadSquad(); if (state.mode === 'plan') savePlan(); drawSquad(); });
+$('sq-best').addEventListener('click', () => { const a = autoLineup(clubPlayers(state.clubId), FORMS[state.formation] ? state.formation : '4-3-3'); Object.assign(state, a); savePlan(); drawSquad(); toast('Đã xếp theo OVR.'); });
+$('sq-reset').addEventListener('click', () => { localStorage.removeItem(planKey()); const g = state.game; Object.assign(state, { formation: g.formation, xi: [...g.xi], subs: [...g.subs], res: [...g.res], slotPos: g.slotPos.map((s) => ({ ...s })) }); savePlan(); drawSquad(); toast('Đã về đội hình trong game.'); });
+$('p-squad').addEventListener('click', onSquadClick);
+$('p-squad').addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove, { passive: false });
+window.addEventListener('pointerup', onUp);
+window.addEventListener('pointercancel', (e) => { if (drag?.on) { drag.ghost.remove(); drag.hi?.classList.remove('drop-hi'); } drag = null; });
+$('ab-cancel').addEventListener('click', clearSelection);
+$('ab-info').addEventListener('click', () => { const pid = state.selected?.pid; clearSelection(); openPlayer(D.pMap.get(pid)); });
+$('fx-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.fxMode = b.dataset.m; renderFixtures(); } });
+$('fx-body').addEventListener('click', (e) => { const c = e.target.closest('[data-tb]'); if (c) { state.fxTable = Number(c.dataset.tb); renderFixtures(); } });
+$('ln-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.lnMode = b.dataset.m; renderLoans(); } });
+$('st-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.stMode = b.dataset.m; renderStats(); } });
+['p-contracts', 'p-loans', 'p-stats', 'p-market'].forEach((id) => $(id).addEventListener('click', (e) => { const r = e.target.closest('[data-info]'); if (r) openPlayer(D.pMap.get(Number(r.dataset.info))); }));
+$('mk-chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) { state.mkFilter = c.dataset.f; state.mkLimit = 60; renderMarket(); } });
+let mkT = null;
+$('mk-q').addEventListener('input', () => { clearTimeout(mkT); mkT = setTimeout(() => { state.mkLimit = 60; renderMarket(); }, 220); });
+['mk-pos', 'mk-sort'].forEach((id) => $(id).addEventListener('change', () => { state.mkLimit = 60; renderMarket(); }));
+$('mk-gender').value = localStorage.getItem('cd_gender') || 'M';
+$('mk-gender').addEventListener('change', () => { localStorage.setItem('cd_gender', $('mk-gender').value); renderMarket(); });
+$('mk-list').addEventListener('click', (e) => { if (e.target.id === 'mk-more') { state.mkLimit += 60; renderMarket(); } });
+$('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg') || e.target.closest('[data-close]')) closeSheet(); });
+$('gh-save').addEventListener('click', () => { localStorage.setItem('cd_gh_repo', $('gh-repo').value.trim() || DEFAULT_REPO); localStorage.setItem('cd_gh_token', $('gh-tok').value.trim()); toast('Đã lưu.'); flushCommandQueue(); });
+$('q-send').addEventListener('click', flushCommandQueue);
+window.addEventListener('online', () => { if (getQueue().length) flushCommandQueue(); });
+load();
+</script>
 </body>
 </html>
