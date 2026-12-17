@@ -1,4 +1,4 @@
-const CACHE_NAME = 'career-deck-pwa-v2';
+const CACHE_NAME = 'career-deck-pwa-v3';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -13,18 +13,17 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (url.pathname.endsWith('.json') && url.pathname.includes('/data/')) {
-    e.respondWith(
-      fetch(e.request, { cache: 'no-store' })
-        .then((res) => {
+  if (e.request.method !== 'GET') return;
+  // Network-first so UI & Career data always update immediately when online, with offline cache fallback
+  e.respondWith(
+    fetch(e.request, { cache: 'no-store' })
+      .then((res) => {
+        if (res && res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
-    return;
-  }
-  e.respondWith(caches.match(e.request).then((cached) => cached || fetch(e.request)));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
 });
