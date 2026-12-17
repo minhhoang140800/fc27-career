@@ -1,4 +1,4 @@
-const CACHE_NAME = 'career-deck-pwa-v3';
+const CACHE_NAME = 'career-deck-pwa-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -14,16 +14,21 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  // GitHub API calls (token, command queue) go straight to the network, never cached
+  if (url.origin !== self.location.origin) return;
+  // One cache entry per file: career-data.json?t=123 must not add a new multi-MB entry each load
+  const key = url.origin + url.pathname;
   // Network-first so UI & Career data always update immediately when online, with offline cache fallback
   e.respondWith(
     fetch(e.request, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+          caches.open(CACHE_NAME).then((c) => c.put(key, clone));
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(key).then((r) => r || caches.match(e.request, { ignoreSearch: true })))
   );
 });
