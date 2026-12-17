@@ -19,62 +19,123 @@
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #10b981;
+      --lime: #84cc16;
       --cyan: #22d3ee;
       --amber: #f59e0b;
+      --danger: #ef4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
-      width: 100%; height: 100%;
-      background: var(--bg); color: var(--text);
+      width: 100%; height: 100%; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-size: 14px; overflow: hidden;
     }
-    .app {
-      display: flex; flex-direction: column; height: 100dvh;
-      padding-top: env(safe-area-inset-top);
-    }
+    .app { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 14px; background: #090e16; border-bottom: 1px solid var(--border);
+      padding: 11px 14px; background: #090e16; border-bottom: 1px solid var(--border); gap: 8px;
     }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0; }
     .brand-txt { display: flex; flex-direction: column; min-width: 0; }
-    .brand-txt strong { font-size: 14px; letter-spacing: 0.03em; }
+    .brand-txt strong { font-size: 14px; letter-spacing: 0.04em; }
     .brand-txt span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .refresh-btn {
+    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-    .panel { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 10px 12px; gap: 10px; }
+    .panel { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 12px; gap: 10px; overflow-y: auto; }
     .panel.active { display: flex; }
+
+    /* Dashboard Cards */
+    .match-card {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.16), rgba(18, 29, 45, 0.96));
+      border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .match-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .pill { background: rgba(132, 204, 22, 0.2); color: #bef264; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .versus { display: flex; align-items: center; justify-content: space-between; text-align: center; gap: 8px; }
+    .team-box { flex: 1; }
+    .team-box strong { display: block; font-size: 15px; color: #f8fafc; }
+    .team-box span { font-size: 11px; color: var(--muted); }
+    .vs-tag { font-weight: 800; color: var(--muted); font-size: 13px; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      flex: 1; border: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+      background: var(--lime); color: #052e16;
+    }
+    .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.emerald { background: var(--accent); color: #052e16; }
+    .btn.small { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dash-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+    }
+    .dash-card small { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .dash-card .big { font-size: 22px; font-weight: 800; color: #f8fafc; }
+    .form-dots { display: flex; gap: 5px; margin-top: 2px; }
+    .f-dot { width: 18px; height: 18px; border-radius: 50%; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .f-W { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+    .f-D { background: rgba(245, 158, 11, 0.25); color: #fcd34d; }
+    .f-L { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+
+    /* Pitch / Lineup Builder */
+    .pitch {
+      position: relative; width: 100%; aspect-ratio: 10 / 12; max-height: 360px;
+      background: radial-gradient(circle at 50% 50%, #143628 0%, #0d231b 100%);
+      border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 12px; overflow: hidden;
+      flex-shrink: 0;
+    }
+    .pitch::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,0.14);
+    }
+    .pitch::after {
+      content: ''; position: absolute; left: 50%; top: 50%; width: 76px; height: 76px;
+      transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,0.14); border-radius: 50%;
+    }
+    .slot {
+      position: absolute; transform: translate(-50%, -50%); z-index: 2;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; width: 68px;
+    }
+    .slot-ovr {
+      width: 34px; height: 34px; border-radius: 50%; background: #0f172a;
+      border: 2px solid var(--accent); color: #f8fafc; font-weight: 800; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .slot-name {
+      font-size: 10px; font-weight: 700; color: #f8fafc; background: rgba(9, 14, 22, 0.85);
+      padding: 1px 5px; border-radius: 4px; max-width: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .slot-pos { font-size: 9px; color: var(--cyan); font-weight: 700; }
+
+    /* Tables & Controls */
     .controls { display: flex; flex-direction: column; gap: 8px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     input, select {
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); }
     .grow { flex: 1; min-width: 120px; }
-    .num { width: 64px; text-align: center; }
+    .num { width: 62px; text-align: center; }
     .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
     .chip {
       white-space: nowrap; background: var(--surface); color: var(--muted);
       border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
     }
     .chip.active { background: rgba(16, 185, 129, 0.18); border-color: var(--accent); color: var(--accent); }
-    .stats-bar { display: flex; gap: 8px; }
-    .stat { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; text-align: center; }
+    .stats-bar { display: flex; gap: 6px; }
+    .stat { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px; text-align: center; }
     .stat small { display: block; font-size: 10px; color: var(--muted); }
-    .stat strong { font-size: 14px; }
-    .list-wrap { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    .stat strong { font-size: 13px; }
+    .list-wrap { flex: 1; min-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
     table { width: 100%; border-collapse: collapse; text-align: left; }
-    th {
-      position: sticky; top: 0; background: #101927; color: var(--muted);
-      font-size: 11px; text-transform: uppercase; padding: 9px 8px; border-bottom: 1px solid var(--border);
-    }
-    td { padding: 9px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.08); font-size: 13px; }
+    th { position: sticky; top: 0; background: #101927; color: var(--muted); font-size: 11px; text-transform: uppercase; padding: 8px; border-bottom: 1px solid var(--border); }
+    td { padding: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.08); font-size: 13px; }
     .sub { display: block; font-size: 11px; color: var(--muted); }
     .badge { display: inline-block; min-width: 28px; text-align: center; padding: 2px 6px; border-radius: 6px; font-weight: 700; font-size: 12px; }
     .ovr { background: rgba(148, 163, 184, 0.18); color: #f8fafc; }
@@ -85,16 +146,34 @@
     .pos { font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: rgba(255,255,255,0.06); }
     .pos-GK { color: #fbbf24; } .pos-DEF { color: #60a5fa; } .pos-MID { color: #34d399; } .pos-FWD { color: #f87171; }
     .growth { color: var(--accent); font-weight: 700; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 50;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px; max-height: 78dvh; background: var(--surface);
+      border-top: 1px solid var(--border); border-radius: 16px 16px 0 0;
+      display: flex; flex-direction: column; padding: 14px; gap: 10px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .sim-score { font-size: 32px; font-weight: 900; text-align: center; color: #f8fafc; letter-spacing: 0.06em; }
+    .sim-events { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 220px; font-size: 13px; }
+    .sim-ev { background: var(--surface-2); padding: 6px 10px; border-radius: 8px; display: flex; justify-content: space-between; }
+
     .bottom-nav {
       display: flex; background: #090e16; border-top: 1px solid var(--border);
       padding-bottom: env(safe-area-inset-bottom);
     }
     .nav-btn {
       flex: 1; background: transparent; border: none; color: var(--muted);
-      padding: 10px 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+      padding: 10px 4px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .nav-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
-    .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .muted { color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
@@ -107,29 +186,100 @@
           <span id="meta-info">Đang tải dữ liệu...</span>
         </div>
       </div>
-      <button id="btn-reload" class="refresh-btn">↻ Tải lại</button>
+      <div class="top-actions">
+        <button id="btn-sync-top" class="icon-btn" title="Đồng bộ 2 chiều GitHub">☁️</button>
+        <button id="btn-reload" class="icon-btn">↻</button>
+      </div>
     </header>
 
     <main class="content">
-      <!-- Squad Tab -->
-      <section id="tab-squad" class="panel active">
+      <!-- Tab 1: Trung tâm (Dashboard) -->
+      <section id="tab-home" class="panel active">
+        <div class="match-card">
+          <div class="match-head">
+            <span id="dash-league">Giải đấu</span>
+            <span id="dash-date" class="pill">01/09/2026</span>
+          </div>
+          <div class="versus">
+            <div class="team-box">
+              <strong id="home-team-name">CLB của bạn</strong>
+              <span id="home-team-ovr">OVR --</span>
+            </div>
+            <div class="vs-tag">VS</div>
+            <div class="team-box">
+              <strong id="away-team-name">Đối thủ</strong>
+              <span id="away-team-ovr">OVR --</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-play-match" class="btn">▶ Tới trận đấu</button>
+            <button id="btn-next-day" class="btn secondary">Qua 1 ngày</button>
+          </div>
+          <div class="row">
+            <select id="opp-select" class="grow"></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="dash-card" data-jump="squad">
+            <small>Đội hình</small>
+            <div class="big" id="card-xi-ovr">--</div>
+            <span class="muted" id="card-formation">4-2-3-1 • 11 cầu thủ</span>
+          </div>
+          <div class="dash-card" data-jump="home">
+            <small>Phong độ &amp; Điểm</small>
+            <div class="big" id="card-points">0 đ</div>
+            <div id="card-form" class="form-dots"></div>
+          </div>
+          <div class="dash-card" data-jump="scout">
+            <small>Wonderkids</small>
+            <div class="big" id="card-wk">--</div>
+            <span class="muted">≤21 tuổi, POT ≥85</span>
+          </div>
+          <div class="dash-card" data-jump="sync">
+            <small>Ban lãnh đạo</small>
+            <div class="big" id="card-board">90/100</div>
+            <span class="muted" id="card-sync-tag">Chạm để đồng bộ</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>Lịch sử trận đấu gần nhất</strong>
+          <div id="match-history" class="sim-events">
+            <span class="muted">Chưa giả lập trận nào. Bấm "▶ Tới trận đấu" ở trên để bắt đầu!</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Đội hình (Starting XI + Squad) -->
+      <section id="tab-squad" class="panel">
         <div class="controls">
           <div class="row">
-            <input id="club-q" class="grow" type="text" placeholder="Tìm CLB..." />
             <select id="club-sel" class="grow"></select>
+            <select id="formation-sel">
+              <option value="4-2-3-1">4-2-3-1</option>
+              <option value="4-3-3">4-3-3</option>
+              <option value="4-4-2">4-4-2</option>
+              <option value="3-5-2">3-5-2</option>
+              <option value="4-1-2-1-2">4-1-2-1-2</option>
+            </select>
+            <button id="btn-autopick" class="btn emerald small">⚡ Best XI</button>
           </div>
-          <div id="club-stats" class="stats-bar"></div>
+          <div id="xi-stats" class="stats-bar"></div>
         </div>
+
+        <div id="pitch" class="pitch"></div>
+
         <div class="list-wrap">
           <table>
             <thead>
               <tr>
-                <th data-sort="name">Cầu thủ</th>
-                <th data-sort="pos">VT</th>
-                <th data-sort="age">Tuổi</th>
-                <th data-sort="ovr">OVR</th>
-                <th data-sort="pot">POT</th>
-                <th data-sort="growth">+</th>
+                <th>Cầu thủ</th>
+                <th>VT</th>
+                <th>Tuổi</th>
+                <th>OVR</th>
+                <th>POT</th>
+                <th>+</th>
               </tr>
             </thead>
             <tbody id="squad-body"></tbody>
@@ -137,7 +287,7 @@
         </div>
       </section>
 
-      <!-- Scout Tab -->
+      <!-- Tab 3: Wonderkids & Scout -->
       <section id="tab-scout" class="panel">
         <div class="controls">
           <div class="chips">
@@ -165,49 +315,63 @@
         <div class="list-wrap">
           <table>
             <thead>
-              <tr>
-                <th>Cầu thủ</th>
-                <th>VT</th>
-                <th>Tuổi</th>
-                <th>OVR</th>
-                <th>POT</th>
-                <th>+</th>
-              </tr>
+              <tr><th>Cầu thủ</th><th>VT</th><th>Tuổi</th><th>OVR</th><th>POT</th><th>+</th></tr>
             </thead>
             <tbody id="scout-body"></tbody>
           </table>
         </div>
       </section>
 
-      <!-- Clubs Tab -->
-      <section id="tab-clubs" class="panel">
-        <div class="controls">
-          <div class="row">
-            <input id="clubs-q" class="grow" type="text" placeholder="Tìm CLB hoặc giải đấu..." />
-            <select id="league-sel" class="grow"><option value="ALL">Tất cả giải đấu</option></select>
+      <!-- Tab 4: Đồng bộ 2 chiều (PC ↔ Mobile) -->
+      <section id="tab-sync" class="panel">
+        <div class="card">
+          <strong>Đồng bộ 2 chiều qua GitHub (PC ↔ Mobile)</strong>
+          <p class="muted">Nhập GitHub Token (chỉ lưu trên máy điện thoại này) để đẩy đội hình XI, sơ đồ và kết quả giả lập lên repo <code>minhhoang140800/fc27-career</code>.</p>
+          <input id="m-gh-repo" type="text" value="minhhoang140800/fc27-career" placeholder="username/repo" />
+          <input id="m-gh-token" type="password" placeholder="github_pat_..." />
+          <div class="btn-row">
+            <button id="btn-push-state" class="btn emerald">☁️ Đẩy lên GitHub</button>
+            <button id="btn-pull-state" class="btn secondary">⬇️ Tải từ GitHub</button>
           </div>
-        </div>
-        <div class="list-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Câu lạc bộ</th>
-                <th>CT</th>
-                <th>OVR</th>
-                <th>POT</th>
-              </tr>
-            </thead>
-            <tbody id="clubs-body"></tbody>
-          </table>
+          <p id="m-sync-status" class="muted">Chưa đồng bộ trạng thái Mobile.</p>
         </div>
       </section>
     </main>
 
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="squad">Đội hình</button>
+      <button class="nav-btn active" data-tab="home">Trung tâm</button>
+      <button class="nav-btn" data-tab="squad">Đội hình</button>
       <button class="nav-btn" data-tab="scout">Wonderkids</button>
-      <button class="nav-btn" data-tab="clubs">CLB &amp; Giải</button>
+      <button class="nav-btn" data-tab="sync">Đồng bộ</button>
     </nav>
+  </div>
+
+  <!-- Player Picker Modal -->
+  <div id="picker-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <strong id="picker-title">Chọn cầu thủ</strong>
+        <button id="picker-close" class="icon-btn">✕</button>
+      </div>
+      <div class="list-wrap" style="max-height:55dvh">
+        <table><tbody id="picker-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Match Sim Result Modal -->
+  <div id="sim-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <strong>Kết quả giả lập trận đấu</strong>
+        <button id="sim-close" class="icon-btn">✕</button>
+      </div>
+      <div id="sim-teams" class="muted" style="text-align:center"></div>
+      <div id="sim-score" class="sim-score">0 - 0</div>
+      <div id="sim-stats" class="stats-bar"></div>
+      <div id="sim-events" class="sim-events"></div>
+      <button id="sim-ok" class="btn emerald">Hoàn tất &amp; Lưu kết quả</button>
+    </div>
   </div>
 
   <script>
@@ -215,42 +379,169 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    let state = { teams: [], leagues: [], players: [], userTeamId: null, teamMap: new Map() };
-    let squadSort = { key: 'ovr', dir: 'desc' };
+    const FORMATIONS = {
+      '4-2-3-1': [
+        { pos: 'GK', g: 'GK', x: 50, y: 89 },
+        { pos: 'LB', g: 'DEF', x: 16, y: 72 }, { pos: 'CB', g: 'DEF', x: 38, y: 75 }, { pos: 'CB', g: 'DEF', x: 62, y: 75 }, { pos: 'RB', g: 'DEF', x: 84, y: 72 },
+        { pos: 'CDM', g: 'MID', x: 36, y: 56 }, { pos: 'CDM', g: 'MID', x: 64, y: 56 },
+        { pos: 'LM', g: 'MID', x: 18, y: 36 }, { pos: 'CAM', g: 'MID', x: 50, y: 38 }, { pos: 'RM', g: 'MID', x: 82, y: 36 },
+        { pos: 'ST', g: 'FWD', x: 50, y: 16 }
+      ],
+      '4-3-3': [
+        { pos: 'GK', g: 'GK', x: 50, y: 89 },
+        { pos: 'LB', g: 'DEF', x: 16, y: 72 }, { pos: 'CB', g: 'DEF', x: 38, y: 75 }, { pos: 'CB', g: 'DEF', x: 62, y: 75 }, { pos: 'RB', g: 'DEF', x: 84, y: 72 },
+        { pos: 'CM', g: 'MID', x: 26, y: 50 }, { pos: 'CDM', g: 'MID', x: 50, y: 55 }, { pos: 'CM', g: 'MID', x: 74, y: 50 },
+        { pos: 'LW', g: 'FWD', x: 20, y: 22 }, { pos: 'ST', g: 'FWD', x: 50, y: 15 }, { pos: 'RW', g: 'FWD', x: 80, y: 22 }
+      ],
+      '4-4-2': [
+        { pos: 'GK', g: 'GK', x: 50, y: 89 },
+        { pos: 'LB', g: 'DEF', x: 16, y: 72 }, { pos: 'CB', g: 'DEF', x: 38, y: 75 }, { pos: 'CB', g: 'DEF', x: 62, y: 75 }, { pos: 'RB', g: 'DEF', x: 84, y: 72 },
+        { pos: 'LM', g: 'MID', x: 16, y: 46 }, { pos: 'CM', g: 'MID', x: 38, y: 50 }, { pos: 'CM', g: 'MID', x: 62, y: 50 }, { pos: 'RM', g: 'MID', x: 84, y: 46 },
+        { pos: 'ST', g: 'FWD', x: 36, y: 18 }, { pos: 'ST', g: 'FWD', x: 64, y: 18 }
+      ],
+      '3-5-2': [
+        { pos: 'GK', g: 'GK', x: 50, y: 89 },
+        { pos: 'CB', g: 'DEF', x: 24, y: 74 }, { pos: 'CB', g: 'DEF', x: 50, y: 76 }, { pos: 'CB', g: 'DEF', x: 76, y: 74 },
+        { pos: 'LM', g: 'MID', x: 14, y: 48 }, { pos: 'CDM', g: 'MID', x: 36, y: 54 }, { pos: 'CAM', g: 'MID', x: 50, y: 38 }, { pos: 'CDM', g: 'MID', x: 64, y: 54 }, { pos: 'RM', g: 'MID', x: 86, y: 48 },
+        { pos: 'ST', g: 'FWD', x: 36, y: 18 }, { pos: 'ST', g: 'FWD', x: 64, y: 18 }
+      ],
+      '4-1-2-1-2': [
+        { pos: 'GK', g: 'GK', x: 50, y: 89 },
+        { pos: 'LB', g: 'DEF', x: 16, y: 72 }, { pos: 'CB', g: 'DEF', x: 38, y: 75 }, { pos: 'CB', g: 'DEF', x: 62, y: 75 }, { pos: 'RB', g: 'DEF', x: 84, y: 72 },
+        { pos: 'CDM', g: 'MID', x: 50, y: 58 },
+        { pos: 'CM', g: 'MID', x: 28, y: 44 }, { pos: 'CM', g: 'MID', x: 72, y: 44 },
+        { pos: 'CAM', g: 'MID', x: 50, y: 32 },
+        { pos: 'ST', g: 'FWD', x: 36, y: 16 }, { pos: 'ST', g: 'FWD', x: 64, y: 16 }
+      ]
+    };
+
+    let data = { teams: [], leagues: [], players: [], userTeamId: null, teamMap: new Map(), playerMap: new Map() };
+    let careerState = {
+      clubId: 0,
+      formation: '4-2-3-1',
+      xi: [], // array of 11 playerids
+      date: '2026-09-01',
+      points: 0,
+      form: [],
+      history: [],
+      updatedAt: null
+    };
+
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const potCls = (pot) => pot >= 91 ? 'pot-s' : pot >= 86 ? 'pot-e' : pot >= 80 ? 'pot-g' : 'pot-n';
+
+    function saveLocalState() {
+      careerState.updatedAt = new Date().toISOString();
+      localStorage.setItem('career_deck_state', JSON.stringify(careerState));
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem('career_deck_state');
+        if (raw) careerState = { ...careerState, ...JSON.parse(raw) };
+      } catch {}
+    }
 
     function switchTab(name) {
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
       document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
     }
 
-    function renderClubPicker() {
-      const q = $('club-q').value.trim().toLowerCase();
-      const list = q ? state.teams.filter((t) => t.name.toLowerCase().includes(q) || t.leagueName.toLowerCase().includes(q)) : state.teams;
-      const sel = $('club-sel');
-      sel.innerHTML = list.map((t) => `<option value="${t.teamid}">${esc(t.name)} (${t.avgOvr})</option>`).join('');
-      const saved = Number(localStorage.getItem('fc27_club') || 0);
-      const preferred = state.userTeamId || saved;
-      if (preferred && list.some((t) => t.teamid === preferred)) sel.value = String(preferred);
+    function autoPickXI(clubId, formationName) {
+      const slots = FORMATIONS[formationName] || FORMATIONS['4-2-3-1'];
+      const squad = data.players.filter((p) => p.teamid === clubId).sort((a, b) => b.ovr - a.ovr);
+      const used = new Set();
+      const xi = [];
+      for (const s of slots) {
+        let pick = squad.find((p) => !used.has(p.playerid) && p.pos === s.pos)
+          || squad.find((p) => !used.has(p.playerid) && p.posGroup === s.g)
+          || squad.find((p) => !used.has(p.playerid));
+        if (pick) {
+          used.add(pick.playerid);
+          xi.push(pick.playerid);
+        } else {
+          xi.push(0);
+        }
+      }
+      return xi;
     }
 
-    function renderSquad() {
-      const tid = Number($('club-sel').value || 0);
-      const team = state.teamMap.get(tid);
-      $('club-stats').innerHTML = team ? `
-        <div class="stat"><small>Cầu thủ</small><strong>${team.playerCount}</strong></div>
-        <div class="stat"><small>OVR TB</small><strong>${team.avgOvr}</strong></div>
-        <div class="stat"><small>POT TB</small><strong>${team.avgPot}</strong></div>
-      ` : '';
+    function getXiPlayers() {
+      return (careerState.xi || []).map((pid) => data.playerMap.get(pid) || null);
+    }
 
-      const list = state.players.filter((p) => p.teamid === tid);
-      list.sort((a, b) => {
-        const k = squadSort.key;
-        const cmp = typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : (a[k] - b[k]);
-        return squadSort.dir === 'asc' ? cmp : -cmp;
+    function computeXiOvr() {
+      const list = getXiPlayers().filter(Boolean);
+      if (!list.length) return { all: 0, att: 0, mid: 0, def: 0 };
+      const avg = (arr) => arr.length ? Math.round(arr.reduce((s, p) => s + p.ovr, 0) / arr.length) : 0;
+      return {
+        all: avg(list),
+        att: avg(list.filter((p) => p.posGroup === 'FWD')),
+        mid: avg(list.filter((p) => p.posGroup === 'MID')),
+        def: avg(list.filter((p) => p.posGroup === 'DEF' || p.posGroup === 'GK'))
+      };
+    }
+
+    function renderPitch() {
+      const slots = FORMATIONS[careerState.formation] || FORMATIONS['4-2-3-1'];
+      const xi = getXiPlayers();
+      const stats = computeXiOvr();
+      $('xi-stats').innerHTML = `
+        <div class="stat"><small>Toàn đội</small><strong>${stats.all}</strong></div>
+        <div class="stat"><small>Công</small><strong>${stats.att || '-'}</strong></div>
+        <div class="stat"><small>Tiền vệ</small><strong>${stats.mid || '-'}</strong></div>
+        <div class="stat"><small>Thủ</small><strong>${stats.def || '-'}</strong></div>
+      `;
+      $('pitch').innerHTML = slots.map((s, idx) => {
+        const p = xi[idx];
+        const shortName = p ? p.name.split(' ').slice(-1)[0] : 'Trống';
+        return `
+          <div class="slot" data-slot="${idx}" style="left:${s.x}%;top:${s.y}%">
+            <div class="slot-ovr">${p ? p.ovr : '--'}</div>
+            <div class="slot-name">${esc(shortName)}</div>
+            <div class="slot-pos">${s.pos}</div>
+          </div>
+        `;
+      }).join('');
+
+      $('pitch').querySelectorAll('.slot').forEach((el) => {
+        el.addEventListener('click', () => openPlayerPicker(Number(el.dataset.slot)));
       });
+    }
+
+    function openPlayerPicker(slotIdx) {
+      const slots = FORMATIONS[careerState.formation] || FORMATIONS['4-2-3-1'];
+      const targetPos = slots[slotIdx]?.pos || '';
+      $('picker-title').textContent = `Chọn cầu thủ cho vị trí ${targetPos}`;
+      const squad = data.players.filter((p) => p.teamid === careerState.clubId).sort((a, b) => b.ovr - a.ovr);
+      $('picker-body').innerHTML = squad.map((p) => `
+        <tr data-pid="${p.playerid}" style="cursor:pointer">
+          <td><strong>${esc(p.name)}</strong></td>
+          <td><span class="pos pos-${p.posGroup}">${esc(p.pos)}</span></td>
+          <td><span class="badge ovr">${p.ovr}</span></td>
+          <td><span class="badge ${potCls(p.pot)}">${p.pot}</span></td>
+        </tr>
+      `).join('');
+      $('picker-body').querySelectorAll('tr[data-pid]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          const pid = Number(tr.dataset.pid);
+          const existingIdx = careerState.xi.indexOf(pid);
+          if (existingIdx !== -1 && existingIdx !== slotIdx) {
+            careerState.xi[existingIdx] = careerState.xi[slotIdx];
+          }
+          careerState.xi[slotIdx] = pid;
+          saveLocalState();
+          renderPitch();
+          renderDashboard();
+          $('picker-modal').classList.remove('open');
+        });
+      });
+      $('picker-modal').classList.add('open');
+    }
+
+    function renderSquadList() {
+      const list = data.players.filter((p) => p.teamid === careerState.clubId).sort((a, b) => b.ovr - a.ovr);
       $('squad-body').innerHTML = list.map((p) => `
         <tr>
           <td><strong>${esc(p.name)}</strong><span class="sub">${p.sm}★/${p.wf}★ • ${p.goals}G/${p.apps}A</span></td>
@@ -260,7 +551,118 @@
           <td><span class="badge ${potCls(p.pot)}">${p.pot}</span></td>
           <td class="${p.growth > 0 ? 'growth' : ''}">${p.growth > 0 ? '+' + p.growth : p.growth}</td>
         </tr>
-      `).join('') || '<tr><td colspan="6" class="empty">Không có cầu thủ</td></tr>';
+      `).join('');
+    }
+
+    function renderDashboard() {
+      const home = data.teamMap.get(careerState.clubId);
+      const xiOvr = computeXiOvr().all || home?.avgOvr || 75;
+      $('dash-league').textContent = home?.leagueName || 'Career Mode';
+      const d = new Date(careerState.date + 'T00:00:00');
+      $('dash-date').textContent = isNaN(d) ? careerState.date : d.toLocaleDateString('vi-VN');
+      $('home-team-name').textContent = home?.name || 'CLB của bạn';
+      $('home-team-ovr').textContent = `Sân nhà • OVR ${xiOvr}`;
+
+      const oppSel = $('opp-select');
+      const oppId = Number(oppSel.value || 0);
+      const opp = data.teamMap.get(oppId);
+      $('away-team-name').textContent = opp?.name || 'Chọn đối thủ';
+      $('away-team-ovr').textContent = opp ? `Sân khách • OVR ${Math.round(opp.avgOvr)}` : 'OVR --';
+
+      $('card-xi-ovr').textContent = `OVR ${xiOvr}`;
+      $('card-formation').textContent = `${careerState.formation} • ${home?.playerCount || 0} cầu thủ`;
+      $('card-points').textContent = `${careerState.points} điểm`;
+      const recentForm = (careerState.form || []).slice(-5);
+      $('card-form').innerHTML = recentForm.length
+        ? recentForm.map((r) => `<span class="f-dot f-${r}">${r}</span>`).join('')
+        : '<span class="muted">Chưa đá</span>';
+
+      const wkCount = data.players.filter((p) => p.age > 0 && p.age <= 21 && p.pot >= 85).length;
+      $('card-wk').textContent = wkCount;
+
+      const wins = recentForm.filter((r) => r === 'W').length;
+      const losses = recentForm.filter((r) => r === 'L').length;
+      const board = Math.max(55, Math.min(99, 85 + wins * 3 - losses * 4));
+      $('card-board').textContent = `${board}/100`;
+
+      if (careerState.history && careerState.history.length) {
+        $('match-history').innerHTML = careerState.history.slice(0, 8).map((h) => `
+          <div class="sim-ev">
+            <span>${esc(h.home)} <strong>${h.hg} - ${h.ag}</strong> ${esc(h.away)}</span>
+            <span class="f-dot f-${h.res}">${h.res}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function simulateMatch() {
+      const home = data.teamMap.get(careerState.clubId);
+      const oppId = Number($('opp-select').value || 0);
+      const away = data.teamMap.get(oppId);
+      if (!home || !away) return;
+
+      const homeOvr = computeXiOvr().all || home.avgOvr || 75;
+      const awayOvr = Math.round(away.avgOvr) || 75;
+      const diff = (homeOvr - awayOvr) * 0.045;
+      const homeExp = Math.max(0.4, 1.45 + diff);
+      const awayExp = Math.max(0.3, 1.15 - diff);
+
+      const poisson = (lam) => {
+        let L = Math.exp(-lam), k = 0, p = 1;
+        do { k++; p *= Math.random(); } while (p > L && k < 7);
+        return k - 1;
+      };
+
+      const hg = poisson(homeExp);
+      const ag = poisson(awayExp);
+      const xi = getXiPlayers().filter(Boolean);
+      const attackers = xi.filter((p) => p.posGroup === 'FWD' || p.posGroup === 'MID');
+      const pool = attackers.length ? attackers : xi;
+      const awayPlayers = data.players.filter((p) => p.teamid === away.teamid);
+
+      const events = [];
+      for (let i = 0; i < hg; i++) {
+        const scorer = pool[Math.floor(Math.random() * pool.length)];
+        events.push({ min: 5 + Math.floor(Math.random() * 85), side: 'H', text: `⚽ ${scorer ? scorer.name : home.name}` });
+      }
+      for (let i = 0; i < ag; i++) {
+        const scorer = awayPlayers[Math.floor(Math.random() * Math.min(6, awayPlayers.length))];
+        events.push({ min: 5 + Math.floor(Math.random() * 85), side: 'A', text: `⚽ ${scorer ? scorer.name : away.name}` });
+      }
+      events.sort((a, b) => a.min - b.min);
+
+      const res = hg > ag ? 'W' : hg < ag ? 'L' : 'D';
+      const possH = Math.max(35, Math.min(68, Math.round(50 + (homeOvr - awayOvr) * 1.1 + (Math.random() * 10 - 5))));
+
+      careerState.points += (res === 'W' ? 3 : res === 'D' ? 1 : 0);
+      careerState.form.push(res);
+      careerState.history.unshift({ date: careerState.date, home: home.name, away: away.name, hg, ag, res });
+      careerState.history = careerState.history.slice(0, 20);
+      advanceDay(3);
+      saveLocalState();
+
+      $('sim-teams').textContent = `${home.name} vs ${away.name}`;
+      $('sim-score').textContent = `${hg} - ${ag}`;
+      $('sim-stats').innerHTML = `
+        <div class="stat"><small>Kiểm soát</small><strong>${possH}% / ${100 - possH}%</strong></div>
+        <div class="stat"><small>Cú sút</small><strong>${hg * 3 + 4} / ${ag * 3 + 3}</strong></div>
+      `;
+      $('sim-events').innerHTML = events.length
+        ? events.map((e) => `<div class="sim-ev"><span>${e.min}' ${esc(e.text)}</span><span class="muted">${e.side === 'H' ? home.name : away.name}</span></div>`).join('')
+        : '<div class="muted" style="text-align:center">Trận đấu không có bàn thắng.</div>';
+
+      $('sim-modal').classList.add('open');
+      renderDashboard();
+    }
+
+    function advanceDay(days = 1) {
+      const d = new Date(careerState.date + 'T00:00:00');
+      if (!isNaN(d)) {
+        d.setDate(d.getDate() + days);
+        careerState.date = d.toISOString().slice(0, 10);
+      }
+      saveLocalState();
+      renderDashboard();
     }
 
     function renderScout() {
@@ -270,9 +672,8 @@
       const minPot = Number($('scout-pot').value || 0);
       const minOvr = Number($('scout-ovr').value || 0);
       const preset = document.querySelector('.chip.active')?.dataset.preset;
-
       const list = [];
-      for (const p of state.players) {
+      for (const p of data.players) {
         if (preset === 'fa' && !p.isFreeAgent) continue;
         if (posG !== 'ALL' && p.posGroup !== posG) continue;
         if (p.age > 0 && p.age > maxAge) continue;
@@ -281,7 +682,7 @@
         list.push(p);
       }
       list.sort((a, b) => (b.pot - a.pot) || (b.growth - a.growth) || (b.ovr - a.ovr));
-      $('scout-body').innerHTML = list.slice(0, 150).map((p) => `
+      $('scout-body').innerHTML = list.slice(0, 120).map((p) => `
         <tr>
           <td><strong>${esc(p.name)}</strong><span class="sub">${esc(p.teamName)}</span></td>
           <td><span class="pos pos-${p.posGroup}">${esc(p.pos)}</span></td>
@@ -290,40 +691,61 @@
           <td><span class="badge ${potCls(p.pot)}">${p.pot}</span></td>
           <td class="${p.growth > 0 ? 'growth' : ''}">${p.growth > 0 ? '+' + p.growth : p.growth}</td>
         </tr>
-      `).join('') || '<tr><td colspan="6" class="empty">Không tìm thấy cầu thủ phù hợp</td></tr>';
-    }
-
-    function renderClubs() {
-      const q = $('clubs-q').value.trim().toLowerCase();
-      const lid = $('league-sel').value;
-      const list = state.teams.filter((t) => {
-        if (lid !== 'ALL' && String(t.leagueid) !== lid) return false;
-        if (q && !t.name.toLowerCase().includes(q) && !t.leagueName.toLowerCase().includes(q)) return false;
-        return true;
-      });
-      $('clubs-body').innerHTML = list.slice(0, 200).map((t) => `
-        <tr data-tid="${t.teamid}" style="cursor:pointer">
-          <td><strong>${esc(t.name)}</strong><span class="sub">${esc(t.leagueName)}</span></td>
-          <td>${t.playerCount}</td>
-          <td><span class="badge ovr">${t.avgOvr}</span></td>
-          <td><span class="badge pot-e">${t.avgPot}</span></td>
-        </tr>
       `).join('');
-      $('clubs-body').querySelectorAll('tr[data-tid]').forEach((tr) => {
-        tr.addEventListener('click', () => {
-          const tid = Number(tr.dataset.tid);
-          localStorage.setItem('fc27_club', String(tid));
-          $('club-q').value = '';
-          renderClubPicker();
-          $('club-sel').value = String(tid);
-          renderSquad();
-          switchTab('squad');
-        });
-      });
     }
 
-    async function loadData() {
-      $('btn-reload').textContent = '⏳...';
+    async function pushMobileStateToGithub() {
+      const repo = $('m-gh-repo').value.trim() || 'minhhoang140800/fc27-career';
+      const token = $('m-gh-token').value.trim();
+      localStorage.setItem('cd_gh_repo', repo);
+      if (token) localStorage.setItem('cd_gh_token', token);
+      if (!token) {
+        $('m-sync-status').textContent = '❌ Hãy nhập GitHub Token trước khi đẩy lên GitHub.';
+        switchTab('sync');
+        return;
+      }
+      $('m-sync-status').textContent = '⏳ Đang đẩy đội hình & lịch sử lên GitHub...';
+      try {
+        const api = `https://api.github.com/repos/${repo}/contents/data/mobile-state.json`;
+        const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` };
+        const getRes = await fetch(api + '?ref=main', { headers });
+        let sha;
+        if (getRes.ok) { const j = await getRes.json(); sha = j.sha; }
+        const content = btoa(unescape(encodeURIComponent(JSON.stringify(careerState, null, 2))));
+        const putRes = await fetch(api, {
+          method: 'PUT',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: 'Sync Career Deck mobile state', content, branch: 'main', ...(sha ? { sha } : {}) })
+        });
+        if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
+        $('m-sync-status').textContent = `✅ Đã đồng bộ lên GitHub lúc ${new Date().toLocaleTimeString('vi-VN')}!`;
+        $('card-sync-tag').textContent = 'Đã đồng bộ GitHub';
+      } catch (e) {
+        $('m-sync-status').textContent = '❌ Lỗi đồng bộ: ' + e.message;
+      }
+    }
+
+    async function pullMobileStateFromGithub() {
+      $('m-sync-status').textContent = '⏳ Đang tải trạng thái từ GitHub...';
+      try {
+        const res = await fetch('./data/mobile-state.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('Chưa có file mobile-state.json trên GitHub');
+        const remote = await res.json();
+        careerState = { ...careerState, ...remote };
+        saveLocalState();
+        $('club-sel').value = String(careerState.clubId);
+        $('formation-sel').value = careerState.formation;
+        renderPitch(); renderSquadList(); renderDashboard();
+        $('m-sync-status').textContent = '✅ Đã tải trạng thái mới nhất từ GitHub!';
+      } catch (e) {
+        $('m-sync-status').textContent = 'ℹ️ ' + e.message;
+      }
+    }
+
+    async function loadAll() {
+      loadLocalState();
+      $('m-gh-repo').value = localStorage.getItem('cd_gh_repo') || 'minhhoang140800/fc27-career';
+      $('m-gh-token').value = localStorage.getItem('cd_gh_token') || '';
       try {
         const res = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -334,43 +756,74 @@
           teamMap.set(obj.teamid, obj);
           return obj;
         });
-        const leagues = (raw.leagues || []).map((l) => ({ leagueid: l[0], name: l[1] }));
-        const players = (raw.players || []).map((p) => ({
-          playerid: p[0], name: p[1], teamid: p[2], teamName: teamMap.get(p[2])?.name || 'Free Agent',
-          pos: p[3], posGroup: p[4], age: p[5], ovr: p[6], pot: p[7], growth: p[8],
-          sm: p[9], wf: p[10], jn: p[11], goals: p[12], apps: p[13], isFreeAgent: p[14] === 1
-        }));
-        state = { teams, leagues, players, userTeamId: raw.userTeamId, teamMap };
-        const ts = raw.updatedAt ? new Date(raw.updatedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
-        $('meta-info').textContent = `${raw.fileName || 'FC 27'} • ${players.length.toLocaleString()} CT${ts ? ' • ' + ts : ''}`;
-        $('league-sel').innerHTML = '<option value="ALL">Tất cả giải đấu</option>' +
-          leagues.map((l) => `<option value="${l.leagueid}">${esc(l.name)}</option>`).join('');
-        renderClubPicker();
-        renderSquad();
+        const playerMap = new Map();
+        const players = (raw.players || []).map((p) => {
+          const obj = {
+            playerid: p[0], name: p[1], teamid: p[2], teamName: teamMap.get(p[2])?.name || 'Free Agent',
+            pos: p[3], posGroup: p[4], age: p[5], ovr: p[6], pot: p[7], growth: p[8],
+            sm: p[9], wf: p[10], jn: p[11], goals: p[12], apps: p[13], isFreeAgent: p[14] === 1
+          };
+          playerMap.set(obj.playerid, obj);
+          return obj;
+        });
+        data = { teams, leagues: raw.leagues || [], players, userTeamId: raw.userTeamId, teamMap, playerMap };
+        $('meta-info').textContent = `${raw.fileName || 'Career Deck'} • ${players.length.toLocaleString()} CT`;
+
+        // Populate club & opponent selectors
+        $('club-sel').innerHTML = teams.map((t) => `<option value="${t.teamid}">${esc(t.name)} (${t.avgOvr})</option>`).join('');
+        if (!careerState.clubId || !teamMap.has(careerState.clubId)) {
+          careerState.clubId = raw.userTeamId && teamMap.has(raw.userTeamId) ? raw.userTeamId : (teams[0]?.teamid || 0);
+        }
+        $('club-sel').value = String(careerState.clubId);
+        $('formation-sel').value = careerState.formation;
+        if (!careerState.xi || careerState.xi.length !== 11 || !careerState.xi.some((id) => playerMap.has(id))) {
+          careerState.xi = autoPickXI(careerState.clubId, careerState.formation);
+        }
+
+        const myTeam = teamMap.get(careerState.clubId);
+        const opps = teams.filter((t) => t.teamid !== careerState.clubId && (!myTeam || t.leagueid === myTeam.leagueid));
+        const oppList = opps.length ? opps : teams.filter((t) => t.teamid !== careerState.clubId);
+        $('opp-select').innerHTML = oppList.slice(0, 40).map((t) => `<option value="${t.teamid}">Đối thủ: ${esc(t.name)} (OVR ${t.avgOvr})</option>`).join('');
+
+        renderPitch();
+        renderSquadList();
+        renderDashboard();
         renderScout();
-        renderClubs();
       } catch (e) {
-        $('meta-info').textContent = 'Chưa có dữ liệu đồng bộ từ PC';
-      } finally {
-        $('btn-reload').textContent = '↻ Tải lại';
+        $('meta-info').textContent = 'Chưa có dữ liệu từ PC';
       }
     }
 
     document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-    $('btn-reload').addEventListener('click', loadData);
-    $('club-q').addEventListener('input', () => { renderClubPicker(); renderSquad(); });
+    document.querySelectorAll('.dash-card[data-jump]').forEach((c) => c.addEventListener('click', () => switchTab(c.dataset.jump)));
+    $('btn-reload').addEventListener('click', loadAll);
+    $('btn-sync-top').addEventListener('click', pushMobileStateToGithub);
+    $('btn-play-match').addEventListener('click', simulateMatch);
+    $('btn-next-day').addEventListener('click', () => advanceDay(1));
+    $('opp-select').addEventListener('change', renderDashboard);
     $('club-sel').addEventListener('change', () => {
-      localStorage.setItem('fc27_club', $('club-sel').value);
-      renderSquad();
+      careerState.clubId = Number($('club-sel').value);
+      careerState.xi = autoPickXI(careerState.clubId, careerState.formation);
+      saveLocalState();
+      renderPitch(); renderSquadList(); renderDashboard();
     });
-    document.querySelectorAll('#tab-squad th[data-sort]').forEach((th) => {
-      th.addEventListener('click', () => {
-        const k = th.dataset.sort;
-        if (squadSort.key === k) squadSort.dir = squadSort.dir === 'asc' ? 'desc' : 'asc';
-        else { squadSort.key = k; squadSort.dir = (k === 'name' || k === 'pos') ? 'asc' : 'desc'; }
-        renderSquad();
-      });
+    $('formation-sel').addEventListener('change', () => {
+      careerState.formation = $('formation-sel').value;
+      careerState.xi = autoPickXI(careerState.clubId, careerState.formation);
+      saveLocalState();
+      renderPitch(); renderDashboard();
     });
+    $('btn-autopick').addEventListener('click', () => {
+      careerState.xi = autoPickXI(careerState.clubId, careerState.formation);
+      saveLocalState();
+      renderPitch(); renderDashboard();
+    });
+    $('picker-close').addEventListener('click', () => $('picker-modal').classList.remove('open'));
+    $('sim-close').addEventListener('click', () => $('sim-modal').classList.remove('open'));
+    $('sim-ok').addEventListener('click', () => $('sim-modal').classList.remove('open'));
+    $('btn-push-state').addEventListener('click', pushMobileStateToGithub);
+    $('btn-pull-state').addEventListener('click', pullMobileStateFromGithub);
+
     document.querySelectorAll('.chip').forEach((c) => {
       c.addEventListener('click', () => {
         document.querySelectorAll('.chip').forEach((x) => x.classList.remove('active'));
@@ -383,9 +836,8 @@
       });
     });
     ['scout-q', 'scout-pos', 'scout-age', 'scout-pot', 'scout-ovr'].forEach((id) => $(id).addEventListener('input', renderScout));
-    ['clubs-q', 'league-sel'].forEach((id) => $(id).addEventListener('input', renderClubs));
 
-    loadData();
+    loadAll();
   </script>
 </body>
 </html>
