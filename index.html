@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Career Deck" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
   <title>Career Deck</title>
   <style>
     :root {
@@ -121,6 +122,7 @@
           <div class="tile" data-go="sync"><small>Đồng bộ PC</small><div class="v" id="t-q">0</div><div class="s">Lệnh chờ</div></div>
         </div>
 
+        <div id="st-comp" class="sub" style="padding:0 2px">Bảng xếp hạng</div>
         <div class="tbl-wrap">
           <table>
             <thead><tr><th>#</th><th>CLB</th><th>Tr</th><th>HS</th><th>Đ</th></tr></thead>
@@ -137,7 +139,6 @@
             <option>4-2-3-1</option><option>4-3-3</option><option>4-4-2</option><option>3-5-2</option><option>4-1-2-1-2</option>
           </select>
           <button id="btn-best" class="btn s sm">⚡</button>
-          <button id="btn-apply-xi" class="btn sm">💾 Game</button>
         </div>
         <div id="pitch" class="pitch"></div>
         <div class="tbl-wrap">
@@ -158,6 +159,7 @@
         </div>
         <div class="row">
           <input id="sc-q" class="grow" type="text" placeholder="Tìm cầu thủ / CLB..." />
+          <select id="sc-gender"><option value="ALL">Tất cả</option><option value="M">Nam</option><option value="F">Nữ</option></select>
           <select id="sc-pos"><option value="ALL">VT</option><option>GK</option><option>DEF</option><option>MID</option><option>FWD</option></select>
           <input id="sc-age" class="num" type="number" value="21" />
           <input id="sc-pot" class="num" type="number" value="85" />
@@ -216,6 +218,8 @@
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const fmtDate = (d) => { const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d || ''); };
+    const genderOk = (p) => { const g = $('sc-gender').value; return g === 'ALL' || (g === 'F') === Boolean(p.fem); };
     const pc = (v) => v >= 91 ? 'b-s' : v >= 86 ? 'b-e' : v >= 80 ? 'b-g' : 'b-n';
     function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 2400); }
     function go(name) {
@@ -311,30 +315,33 @@
     function openPlayerActions(p, isScout) {
       $('m-title').textContent = `${p.nm} (${p.pos} • ${p.ovr}/${p.pot})`;
       const btns = [];
-      if (!isScout) {
-        btns.push(`<button class="btn" id="act-ext">📝 Gia hạn hợp đồng +2 năm</button>`);
-        if (p.loan) btns.push(`<button class="btn s" id="act-rec">↩️ Gọi về từ cho mượn</button>`);
-      } else {
-        btns.push(`<button class="btn" id="act-buy">🛒 Chuyển nhượng về ${esc(D.tMap.get(clubId)?.nm || 'CLB')}</button>`);
-      }
+      const my = D.userTeamId;
+      if (my && p.tid === my) btns.push(`<button class="btn" id="act-ext">📝 Gia hạn hợp đồng +2 năm</button>`);
+      if (my && p.loan && p.lf === my) btns.push(`<button class="btn s" id="act-rec">↩️ Gọi về từ cho mượn</button>`);
+      if (isScout && my && p.tid !== my) btns.push(`<button class="btn" id="act-buy">🛒 Đưa về ${esc(D.tMap.get(my)?.nm || 'CLB của bạn')} (miễn phí, hợp đồng 3 năm)</button>`);
+      if (!btns.length) btns.push(`<div class="sub">Chỉ thao tác được với cầu thủ của CLB bạn đang dẫn dắt.</div>`);
+      else btns.push(`<div class="sub">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>`);
       $('m-body').innerHTML = `<div class="sub">CLB: ${esc(p.tNm)} • Tuổi: ${p.age > 0 ? p.age : '-'} • HĐ: ${p.con || '-'}</div>` + btns.join('');
       if ($('act-ext')) $('act-ext').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'EXTEND_CONTRACT', playerid: p.id, years: 2 }); });
       if ($('act-rec')) $('act-rec').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'RECALL_LOAN', playerid: p.id }); });
-      if ($('act-buy')) $('act-buy').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'TRANSFER', playerid: p.id, teamid: clubId }); });
+      if ($('act-buy')) $('act-buy').addEventListener('click', async () => { $('modal').classList.remove('on'); await sendCommand({ action: 'TRANSFER', playerid: p.id, teamid: D.userTeamId }); });
       $('modal').classList.add('on');
     }
 
     function renderSquad() {
       const sq = D.players.filter((p) => p.tid === clubId).sort((a, b) => b.ovr - a.ovr);
-      $('sq-body').innerHTML = sq.map((p) => `<tr data-id="${p.id}" style="cursor:pointer"><td><strong>${esc(p.nm)}</strong><span class="sub">${p.sm}★/${p.wf}★ • ${p.g}G/${p.a}A</span></td><td><span class="p p-${p.pg}">${p.pos}</span></td><td>${p.age > 0 ? p.age : '-'}</td><td><span class="b b-ovr">${p.ovr}</span></td><td><span class="b ${pc(p.pot)}">${p.pot}</span></td><td class="${p.gr > 0 ? 'gr' : ''}">${p.gr > 0 ? '+' + p.gr : p.gr}</td></tr>`).join('');
+      $('sq-body').innerHTML = sq.map((p) => `<tr data-id="${p.id}" style="cursor:pointer"><td><strong>${esc(p.nm)}</strong><span class="sub">${p.sm}★/${p.wf}★ • ${p.ap} trận, ${p.g} bàn${p.as >= 0 ? ', ' + p.as + ' kiến tạo' : ''}${p.loan ? ' • cho mượn' : ''}</span></td><td><span class="p p-${p.pg}">${p.pos}</span></td><td>${p.age > 0 ? p.age : '-'}</td><td><span class="b b-ovr">${p.ovr}</span></td><td><span class="b ${pc(p.pot)}">${p.pot}</span></td><td class="${p.gr > 0 ? 'gr' : ''}">${p.gr > 0 ? '+' + p.gr : p.gr}</td></tr>`).join('');
       $('sq-body').querySelectorAll('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => openPlayerActions(D.pMap.get(Number(tr.dataset.id)), false)));
     }
 
     function renderHub() {
-      const nextFx = (D.fixtures || []).find((f) => f.homeScore < 0 || f.awayScore < 0) || (D.fixtures || [])[0];
+      // Unplayed: played === false (v3.1) or score -1 / 255 (older data); never fall back to an old game
+      const unplayed = (f) => f.played === false || f.homeScore == null || f.homeScore < 0 || f.homeScore >= 255;
+      const fxs = [...(D.fixtures || [])].sort((a, b) => (a.dateNum || Number(a.date) || 0) - (b.dateNum || Number(b.date) || 0));
+      const nextFx = D.nextFixture || fxs.find(unplayed);
       if (nextFx) {
         $('fx-comp').textContent = nextFx.comp;
-        $('fx-date').textContent = nextFx.date || D.inGameDate || '--';
+        $('fx-date').textContent = fmtDate(nextFx.date) || D.inGameDate || '--';
         $('fx-home').textContent = nextFx.homeName;
         $('fx-away').textContent = nextFx.awayName;
         $('fx-h-ovr').textContent = `OVR ${Math.round(D.tMap.get(nextFx.homeId)?.ovr || 0) || '--'}`;
@@ -348,6 +355,7 @@
       }
 
       const st = D.standings || [];
+      $('st-comp').textContent = D.standingsComp ? `Bảng xếp hạng • ${D.standingsComp}` : 'Bảng xếp hạng';
       const myRank = st.findIndex((s) => s.teamid === clubId);
       if (myRank !== -1) {
         $('t-rank').textContent = `#${myRank + 1}/${st.length}`;
@@ -360,7 +368,7 @@
         ? st.map((s, i) => `<tr style="${s.teamid === clubId ? 'background:rgba(16,185,129,.12)' : ''}"><td>${i + 1}</td><td><strong>${esc(s.teamName)}</strong></td><td>${s.played}</td><td>${s.gd > 0 ? '+' + s.gd : s.gd}</td><td><strong>${s.pts}</strong></td></tr>`).join('')
         : '<tr><td colspan="5" style="text-align:center;color:var(--mt);padding:16px">Chạy game + Live Editor để đồng bộ BXH thật</td></tr>';
 
-      $('t-wk').textContent = D.players.filter((p) => p.age > 0 && p.age <= 21 && p.pot >= 85).length;
+      $('t-wk').textContent = D.players.filter((p) => genderOk(p) && p.age > 0 && p.age <= 21 && p.pot >= 85).length;
     }
 
     function renderScout() {
@@ -368,6 +376,7 @@
       const pr = document.querySelector('.chip.on')?.dataset.p;
       const out = D.players.filter((p) => {
         if (pr === 'fa' && !p.fa) return false;
+        if (!genderOk(p)) return false;
         if (pos !== 'ALL' && p.pg !== pos) return false;
         if (p.age > 0 && p.age > age) return false;
         if (p.pot < pot) return false;
@@ -385,8 +394,8 @@
         const raw = await (await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' })).json();
         const tMap = new Map(), pMap = new Map();
         const teams = (raw.teams || []).map((t) => { const o = { id: t[0], nm: t[1], lid: t[2], lg: t[3], cnt: t[4], ovr: t[5], pot: t[6] }; tMap.set(o.id, o); return o; });
-        const players = (raw.players || []).map((p) => { const o = { id: p[0], nm: p[1], tid: p[2], tNm: tMap.get(p[2])?.nm || 'Free Agent', pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], a: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1 }; pMap.set(o.id, o); return o; });
-        D = { teams, players, standings: raw.standings || [], fixtures: raw.fixtures || [], userTeamId: raw.userTeamId, inGameDate: raw.inGameDate || '', tMap, pMap };
+        const players = (raw.players || []).map((p) => { const o = { id: p[0], nm: p[1], tid: p[2], tNm: tMap.get(p[2])?.nm || 'Free Agent', pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1 }; pMap.set(o.id, o); return o; });
+        D = { teams, players, standings: raw.standings || [], standingsComp: raw.standingsComp || '', fixtures: raw.fixtures || [], nextFixture: raw.nextFixture || null, userTeamId: raw.userTeamId, inGameDate: raw.inGameDate || '', tMap, pMap };
         $('meta').textContent = `${raw.fileName || 'Career Deck'} • ${players.length.toLocaleString()}`;
         $('club-sel').innerHTML = teams.map((t) => `<option value="${t.id}">${esc(t.nm)} (${t.ovr})</option>`).join('');
         clubId = D.userTeamId && tMap.has(D.userTeamId) ? D.userTeamId : (teams[0]?.id || 0);
@@ -403,7 +412,6 @@
     $('club-sel').addEventListener('change', () => { clubId = Number($('club-sel').value); xi = bestXI(clubId, formation); renderHub(); renderPitch(); renderSquad(); });
     $('form-sel').addEventListener('change', () => { formation = $('form-sel').value; xi = bestXI(clubId, formation); renderPitch(); });
     $('btn-best').addEventListener('click', () => { xi = bestXI(clubId, formation); renderPitch(); });
-    $('btn-apply-xi').addEventListener('click', () => sendCommand({ action: 'SET_XI', formation, xi }));
     $('btn-save-gh').addEventListener('click', () => { localStorage.setItem('cd_gh_repo', $('gh-repo').value.trim()); localStorage.setItem('cd_gh_token', $('gh-tok').value.trim()); toast('✅ Đã lưu Token'); });
     document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
       document.querySelectorAll('.chip').forEach((x) => x.classList.remove('on')); c.classList.add('on');
@@ -414,6 +422,10 @@
       renderScout();
     }));
     ['sc-q', 'sc-pos', 'sc-age', 'sc-pot'].forEach((id) => $(id).addEventListener('input', renderScout));
+    $('sc-gender').value = localStorage.getItem('cd_gender') || 'M';
+    $('sc-gender').addEventListener('change', () => { localStorage.setItem('cd_gender', $('sc-gender').value); renderScout(); renderHub(); });
+    $('t-q').textContent = getLocalQueue().length;
+    window.addEventListener('online', () => { if (getLocalQueue().length) flushCommandQueue(); });
     load();
   </script>
 </body>
