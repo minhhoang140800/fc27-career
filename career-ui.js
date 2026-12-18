@@ -200,7 +200,8 @@ function drawPlayers() {
 }
 function takeRole(outId, inId) { if (M._role?.has(outId)) M._role.set(inId, M._role.get(outId)); }
 function openMatch(fixtureIndex) {
-  M = E.startMatch(C, fixtureIndex, { userTactic: 0 });
+  // a new seed each time: playing the match again does not replay the same result
+  M = E.startMatch(C, fixtureIndex, { userTactic: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
   const f = S.fixtures.find((x) => x[0] === fixtureIndex);
   M._f = f; M._feed = [];
   $('mx').innerHTML = `
