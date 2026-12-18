@@ -311,7 +311,7 @@ function openSubs() {
 function renderSquad() {
   const list = squad(S.userTeamId);
   $('p-squad').innerHTML = `<div class="card"><div class="row sb"><b>${esc(S.userTeamName)}</b><span class="muted sm">${list.length} cầu thủ • đội hình ${esc(S.lineup?.formation || '')}</span></div>
-    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}${p.fit != null ? ' • thể lực ' + p.fit : ''}</span>${fitBar(p)}</div>${mood(p)}<span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>
+    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm meta1">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}${p.fit != null ? ' • ⚡' + p.fit : ''}</span>${fitBar(p)}</div>${mood(p)}<span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>
     <div class="muted sm">Sắp xếp đội hình chi tiết ở trang Đội hình của Career Deck (trang chính).</div>`;
   $('p-squad').onclick = (e) => { const li = e.target.closest('[data-pid]'); if (li) playerSheet(Number(li.dataset.pid)); };
 }
@@ -389,14 +389,14 @@ function playerSheet(id) {
 let inboxTab = 'email';
 const fillNames = (txt) => String(txt || '').replace(/%\d+s/g, '…').replace(/\b(\d{5,6})\b/g, (m) => { const p = playerRow(Number(m)); return p ? pv(p).name : m; });
 // Newest first (the save keeps chats oldest-first and the social feed mixed)
-const newestFirst = (a, b) => ((b.date || 99999999) - (a.date || 99999999)) || ((b.id ?? 0) - (a.id ?? 0));
+const newestFirst = (a, b) => ((b.date || 0) - (a.date || 0)) || ((b.id ?? 0) - (a.id ?? 0));
 function renderInbox() {
   const m = S.messages || {};
   for (const k of ['emails', 'chats', 'social']) if (Array.isArray(m[k])) m[k].sort(newestFirst);
   let list = '';
   if (inboxTab === 'email') list = (m.emails || []).map((x, i) => `<div class="li" data-k="e${i}"><div class="grow"><b>${esc(fillNames(x.subject))}</b><span class="muted sm">${fmtDate(x.date)}</span></div></div>`).join('');
-  if (inboxTab === 'chat') list = (m.chats || []).map((x, i) => `<div class="li" data-k="c${i}"><div class="grow"><b>${esc(nameOf(x.playerId))}</b><span class="muted sm">${fmtDate(x.date)} • ${esc(fillNames(x.message).slice(0, 70))}…</span></div></div>`).join('');
-  if (inboxTab === 'social') list = (m.social || []).map((x, i) => `<div class="li" data-k="s${i}"><div class="grow"><b>${esc(fillNames(x.text).slice(0, 90))}</b><span class="muted sm">${fmtDate(x.date)}</span></div></div>`).join('');
+  if (inboxTab === 'chat') list = (m.chats || []).map((x, i) => `<div class="li" data-k="c${i}"><div class="grow"><b>${esc(nameOf(x.playerId))}</b><span class="muted sm meta1">${fmtDate(x.date)} • ${esc(fillNames(x.message))}</span></div></div>`).join('');
+  if (inboxTab === 'social') list = (m.social || []).map((x, i) => `<div class="li" data-k="s${i}"><div class="grow"><b class="clamp2">${esc(fillNames(x.text))}</b><span class="muted sm">${x.date ? fmtDate(x.date) : 'Sắp diễn ra'}${x.comments?.length ? ` • 💬 ${x.comments.length}` : ''}</span></div></div>`).join('');
   $('p-inbox').innerHTML = `<div class="seg" id="ib-seg"><button data-t="email" class="${inboxTab === 'email' ? 'on' : ''}">Email CLB</button><button data-t="chat" class="${inboxTab === 'chat' ? 'on' : ''}">Tin nhắn cầu thủ</button><button data-t="social" class="${inboxTab === 'social' ? 'on' : ''}">Mạng xã hội</button></div>
     <div class="card list" id="ib-list">${list || '<div class="muted sm">Trống.</div>'}</div><div class="muted sm">Nội dung lấy từ save gần nhất trên PC (tiếng Anh như trong game).</div>`;
   $('ib-seg').onclick = (e) => { const b = e.target.closest('button'); if (b) { inboxTab = b.dataset.t; renderInbox(); } };
@@ -404,7 +404,7 @@ function renderInbox() {
     const li = e.target.closest('[data-k]'); if (!li) return; const k = li.dataset.k; const i = Number(k.slice(1));
     if (k[0] === 'e') { const x = m.emails[i]; openSheet(`<b>${esc(fillNames(x.subject))}</b><div class="muted sm">${fmtDate(x.date)}</div><div class="msg">${esc(fillNames(x.body))}</div><button class="btn ghost" data-close>Đóng</button>`); }
     if (k[0] === 'c') { const x = m.chats[i]; openSheet(`<b>${esc(nameOf(x.playerId))}</b><div class="muted sm">${fmtDate(x.date)}</div><div class="msg">${esc(fillNames(x.message))}</div><div class="h2">Trả lời</div>${(x.answers || []).map((a) => `<div class="card msg" style="${a.key === x.chosen ? 'border-color:var(--ac)' : ''}">${esc(fillNames(a.text))}</div>`).join('')}<button class="btn ghost" data-close>Đóng</button>`); }
-    if (k[0] === 's') { const x = m.social[i]; openSheet(`<div class="msg">${esc(fillNames(x.text))}</div><div class="muted sm">${fmtDate(x.date)}</div><button class="btn ghost" data-close>Đóng</button>`); }
+    if (k[0] === 's') { const x = m.social[i]; openSheet(`<div class="msg">${esc(fillNames(x.text))}</div><div class="muted sm">${x.date ? fmtDate(x.date) : ''}</div>${(x.comments || []).filter((c) => c.text && /CUSTOMCOMMENT/i.test(c.key || '')).map((c) => `<div class="card msg" style="padding:9px 11px">💬 ${esc(fillNames(c.text))}</div>`).join('')}<button class="btn ghost" data-close>Đóng</button>`); }
   };
 }
 
