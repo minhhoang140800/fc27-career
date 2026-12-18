@@ -182,6 +182,23 @@ tr.me td{background:rgba(45,212,191,.12);font-weight:800}
 .savebar.on{display:flex}
 .savebar span{flex:1;min-width:0;font-size:13px;font-weight:700}
 .savebar .btn{flex:0 0 auto;white-space:nowrap;padding:0 12px}
+.face{position:relative;width:46px;height:46px;border-radius:50%;background:#1d2a3b;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;font-size:11px;font-weight:800;color:var(--mt);flex:0 0 auto}
+.face img{width:100%;height:100%;object-fit:cover;object-position:top}
+.face.has-img span{display:none}
+.slot .face{width:50px;height:50px;border:3px solid var(--ok);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.slot.fit-mid .face{border-color:var(--warn)}.slot.fit-bad .face{border-color:var(--bad)}
+.slot .ov{position:absolute;top:-4px;left:4px;min-width:24px;height:18px;border-radius:6px;background:#0c1420;border:1px solid rgba(255,255,255,.25);font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.cond{display:flex;gap:2px;width:44px;height:4px;margin-top:2px}.cond i{flex:1;border-radius:2px;background:rgba(255,255,255,.18)}
+.cond.lv3 i:nth-child(-n+3),.cond.lv2 i:nth-child(-n+2),.cond.lv1 i:nth-child(-n+1){background:var(--ok)}
+.cond.lv2 i:nth-child(-n+2){background:var(--warn)}.cond.lv1 i:nth-child(1){background:var(--bad)}
+.prow .face{width:38px;height:38px}
+.mood{font-size:15px}
+.hub-table td,.hub-table th{padding:7px 4px;font-size:12.5px;white-space:nowrap}
+.hub-table td:first-child{white-space:normal}
+.playrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.playrow a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;font-weight:800;text-decoration:none}
+.playrow a.go{background:var(--ac);color:#04221d}.playrow a.day{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.bracket .rnd{margin-top:10px}.bracket .rnd>b{display:block;font-size:12px;color:var(--mt);text-transform:uppercase;margin-bottom:4px}
 @media (orientation:landscape) and (min-width:700px){
   .squadwrap{flex-direction:row;align-items:flex-start}
   .squadwrap .pitch{flex:0 0 46%;max-height:none}
@@ -217,8 +234,10 @@ tr.me td{background:rgba(45,212,191,.12);font-weight:800}
         <select id="sq-club" aria-label="CLB"></select>
         <select id="sq-sheet" aria-label="Đội hình đã lưu"></select>
       </div>
+      <div class="seg" id="sq-view"><button data-v="sheet" class="on">Team sheet</button><button data-v="hub">Squad hub</button></div>
       <div id="sq-banner"></div>
-      <div class="squadwrap">
+      <div class="card" id="sq-hub" style="display:none;padding:4px 6px;overflow-x:auto"></div>
+      <div class="squadwrap" id="sq-sheetwrap">
         <div class="pitch" id="pitch"></div>
         <div class="side">
           <div class="zone" data-zone="subs" id="z-subs"></div>
@@ -355,6 +374,15 @@ function shortName(n) {
   return /\.$/.test(last) || last.length <= 3 ? p.slice(-2).join(' ') : last; // "Vini Jr.", "Van Dijk"
 }
 function initials(n) { const w = String(n || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((x) => x && !/^(fc|cf|sc|ac|de|club|real)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || String(n || '?')).slice(0, 3)).toUpperCase(); }
+// Player faces by game player id (same id space as the save); generated players have no photo
+const FACE_URL = (id) => `https://cdn.futwiz.com/assets/img/fc26/faces/${Number(id)}.png`;
+function face(p) {
+  const ini = esc(String(p?.nm || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+  return `<div class="face"><img alt="" loading="lazy" src="${FACE_URL(p?.id)}" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><span>${ini}</span></div>`;
+}
+// fitness / morale shown only when the PC sent them (fit 0-100, mor 0-100)
+function condBar(p) { if (p?.fit == null) return ''; const lv = p.fit >= 75 ? 3 : p.fit >= 50 ? 2 : 1; return `<div class="cond lv${lv}" title="Thể lực ${p.fit}"><i></i><i></i><i></i></div>`; }
+function moodIcon(p) { if (p?.mor == null) return ''; const m = p.mor; return `<span class="mood" title="Tinh thần ${m}">${m >= 85 ? '😄' : m >= 70 ? '🙂' : m >= 55 ? '😐' : m >= 35 ? '🙁' : '😠'}</span>`; }
 const CREST_URL = (id) => `https://cdn.futbin.com/content/fifa25/img/clubs/${Number(id)}.png`;
 function crest(name, id, small) {
   const h = (Number(id) * 47) % 360;
@@ -378,7 +406,7 @@ function loadData(raw) {
   const tMap = new Map(); const pMap = new Map();
   const teams = (raw.teams || []).map((t) => { const o = { id: t[0], nm: t[1], lid: t[2], lg: t[3], cnt: t[4], ovr: t[5], pot: t[6] }; tMap.set(o.id, o); return o; });
   const players = (raw.players || []).map((p) => {
-    const o = { id: p[0], nm: p[1], tid: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1, avg: p[20] ?? null, nat: p[21] || '', form: p[22] || 0, injured: p[23] === 1, yellows: p[24] || 0, reds: p[25] || 0 };
+    const o = { id: p[0], nm: p[1], tid: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1, avg: p[20] ?? null, nat: p[21] || '', form: p[22] || 0, injured: p[23] === 1, yellows: p[24] || 0, reds: p[25] || 0, fit: p[26] ?? null, mor: p[27] ?? null };
     pMap.set(o.id, o); return o;
   });
   const fixtures = [...(raw.fixtures || [])].sort((a, b) => (fixtureDay(a) || 0) - (fixtureDay(b) || 0));
@@ -446,7 +474,8 @@ function renderHub() {
     };
     html += `<div class="row sb"><span class="h2">Trận kế tiếp</span><span class="pos" style="color:var(--ac)">${esc(leftTxt)}</span></div>
       <div class="muted sm" style="margin-top:4px">${esc(nx.comp || '')}${stage ? ' • ' + esc(stage) : ''} • ${esc(nx.date || '')}${nx.time ? ' • ' + esc(nx.time) : ''}</div>
-      <div class="vs">${side(nx.homeId, nx.homeName)}<div class="mid">VS</div>${side(nx.awayId, nx.awayName)}</div>`;
+      <div class="vs">${side(nx.homeId, nx.homeName)}<div class="mid">VS</div>${side(nx.awayId, nx.awayName)}</div>
+      <div class="playrow"><a class="go" href="career.html?act=match">▶ Tới trận đấu</a><a class="day" href="career.html?act=day">Qua 1 ngày</a></div>`;
   } else html += '<div class="empty">Chưa có lịch thi đấu. Chạy game kèm Live Editor để đồng bộ.</div>';
   if (last5.length) {
     html += '<div class="form">' + last5.map((f) => {
@@ -490,7 +519,6 @@ function renderHub() {
   const scorers = squad.filter((p) => p.g > 0).sort((a, b) => b.g - a.g);
   const injured = squad.filter((p) => p.injured).length;
   $('hub-tiles').innerHTML = `
-    <a class="tile wide" href="career.html" style="text-decoration:none;color:inherit;background:linear-gradient(150deg,rgba(45,212,191,.22),var(--panel) 60%);border-color:rgba(45,212,191,.45)"><b>▶ Chơi Career trên điện thoại</b><span class="meta">Đá trận, qua ngày, chuyển nhượng, hộp thư — đồng bộ save với PC</span><span class="ic">⚽</span></a>
     <button class="tile" data-to="fixtures"><b>Lịch đấu</b><span class="meta">${D.fixtures.filter((f) => !isPlayed(f)).length} trận còn lại</span><span class="ic">◷</span></button>
     <button class="tile" data-to="fixtures" data-fx="table"><b>Bảng xếp hạng</b><span class="meta">${rank ? 'Hạng ' + rank + ' • ' + r.pts + ' điểm' : 'Chờ đồng bộ'}</span><span class="ic">≡</span></button>
     <button class="tile" data-to="contracts"><b>Hợp đồng</b><span class="meta">${expiring} hết hạn trước ${year + 2}</span><span class="ic">✎</span></button>
@@ -502,9 +530,19 @@ function renderHub() {
   $('hub-club-card').innerHTML = `<div class="club">${crest(club?.nm, D.user)}<div><h2>${esc(club?.nm || 'CLB của bạn')}</h2><div class="muted sm">${esc([D.standingsComp || club?.lg, D.raw.inGameDate].filter(Boolean).join(' • '))}</div></div></div>
     <div class="kpis"><div class="kpi"><b>${rank ? rank + '/' + D.standings.length : '--'}</b><span>Hạng giải</span></div><div class="kpi"><b>${r ? r.pts : '--'}</b><span>Điểm</span></div><div class="kpi"><b>${injured}</b><span>Chấn thương</span></div></div>`;
 }
+// Cups (Copa, Supercopa, Super Cup …) are knockout brackets, not points tables
+const isCup = (name) => /copa|cup|super|trophy|shield|pokal|coupe|coppa|taça|beker/i.test(name || '') && !/champions league|europa|conference|liga\b|league\b/i.test(name || '');
 function allTables() {
   const list = [{ comp: D.standingsComp, rows: D.standings }, ...D.tables.filter((t) => t.comp !== D.standingsComp)];
-  return list.filter((t) => t.rows && t.rows.some((x) => x.teamid === D.user));
+  return list.filter((t) => t.rows && t.rows.some((x) => x.teamid === D.user) && !isCup(t.comp));
+}
+// Knockout view of a cup: the user's ties grouped by round, with results
+function bracketHtml(comp) {
+  const games = D.fixtures.filter((f) => f.comp === comp);
+  if (!games.length) return '<div class="empty">Chưa có trận nào của cúp này trong dữ liệu.</div>';
+  const rounds = new Map();
+  for (const f of games) { const k = stageLabel(f) || f.date; if (!rounds.has(k)) rounds.set(k, []); rounds.get(k).push(f); }
+  return `<div class="bracket">${[...rounds.entries()].map(([k, fs]) => `<div class="rnd"><b>${esc(k)}</b>${fs.map(fxRow).join('')}</div>`).join('')}</div>`;
 }
 // Map formation offsets to pitch % so the deepest slot sits near the bottom and the highest near the top
 function pitchXY(slots) {
@@ -606,7 +644,7 @@ function drawSquad() {
     const changed = state.xi[i] !== baseXI[i];
     const sel = state.selected && state.selected.pid === state.xi[i] && p ? ' sel' : '';
     return `<div class="slot fit-${f}${p ? '' : ' emptyslot'}${sel}" data-slot="${i}" ${p ? `data-pid="${p.id}"` : ''} style="left:${pxy[i].left}%;top:${pxy[i].top}%">
-      ${changed ? '<span class="chg"></span>' : ''}<div class="dot">${p ? p.ovr : '+'}</div><div class="nm">${p ? esc(shortName(p.nm)) : 'Trống'}${p && (p.injured || p.reds) ? ' ✚' : ''}</div><div class="ps">${esc(s.pos)}</div></div>`;
+      ${changed ? '<span class="chg"></span>' : ''}${p ? `${face(p)}<span class="ov">${p.ovr}</span>${condBar(p)}` : '<div class="dot">+</div>'}<div class="nm">${p ? esc(shortName(p.nm)) : 'Trống'}${p && (p.injured || p.reds) ? ' ✚' : ''}</div><div class="ps">${esc(s.pos)}</div></div>`;
   }).join('');
 
   const row = (id, zone) => {
@@ -614,8 +652,8 @@ function drawSquad() {
     const sel = state.selected && state.selected.pid === id ? ' sel' : '';
     const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
     const tags = (p.con && p.con <= year ? '<span class="tag w">Hết HĐ</span>' : '');
-    return `<div class="prow${sel}" data-pid="${id}" data-zone="${zone}">${posBadge(p.pos)}
-      <div class="info"><b>${esc(p.nm)}</b><span>${p.age > 0 ? p.age + ' tuổi • ' : ''}${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}</span></div>${statusIcons(p)}${tags}${ovrBadge(p.ovr)}</div>`;
+    return `<div class="prow${sel}" data-pid="${id}" data-zone="${zone}">${face(p)}
+      <div class="info"><b>${esc(p.nm)}</b><span>${posBadge(p.pos)} ${p.age > 0 ? p.age + ' tuổi' : ''}</span>${condBar(p)}</div>${moodIcon(p)}${statusIcons(p)}${tags}${ovrBadge(p.ovr)}</div>`;
   };
   $('z-subs').innerHTML = `<div class="zh"><b>Dự bị</b><span class="muted sm">${state.subs.length}/${MAX_SUBS}</span></div>` + (state.subs.map((id) => row(id, 'subs')).join('') || '<div class="empty sm">Kéo cầu thủ vào đây</div>');
   $('z-res').innerHTML = `<div class="zh"><b>Dự trữ</b><span class="muted sm">${state.res.length}</span></div>` + (state.res.map((id) => row(id, 'res')).join('') || '<div class="empty sm">Không có</div>');
@@ -629,6 +667,19 @@ function drawSquad() {
   const age = ages.length ? (ages.reduce((a, p) => a + p.age, 0) / ages.length).toFixed(1) : '--';
   const misfit = state.slotPos.filter((s, i) => fit(s.pos, D.pMap.get(state.xi[i])) !== 'ok').length;
   $('sq-sum').innerHTML = `<div class="kpi"><b>${avgOvr(state.xi)}</b><span>OVR TB</span></div><div class="kpi"><b>${age}</b><span>Tuổi TB</span></div><div class="kpi"><b>${state.subs.length}</b><span>Dự bị</span></div><div class="kpi"><b style="color:${misfit ? 'var(--warn)' : 'var(--ok)'}">${misfit}</b><span>Ngoài sở trường</span></div>`;
+}
+// Squad hub: season statistics of the club (Team sheet = line-up / condition)
+function renderSquadHub() {
+  const list = clubPlayers(state.clubId).sort((a, b) => (b.ap - a.ap) || (b.ovr - a.ovr));
+  $('sq-hub').innerHTML = `<table class="hub-table"><thead><tr><th>Cầu thủ</th><th class="num">Tr</th><th class="num">Bàn</th><th class="num">KT</th><th class="num">ĐTB</th><th class="num">🟨</th><th class="num">🟥</th><th class="num">HĐ</th></tr></thead><tbody>${list.map((p) => `<tr data-info="${p.id}"><td><div class="row">${face(p)}<div><b>${esc(p.nm)}</b><div class="muted sm">${esc(p.pos)} • OVR ${p.ovr}${p.age > 0 ? ' • ' + p.age + 't' : ''}</div></div></div></td><td class="num">${p.ap}</td><td class="num">${p.g}</td><td class="num">${p.as >= 0 ? p.as : '-'}</td><td class="num">${p.avg != null ? Number(p.avg).toFixed(2) : '-'}</td><td class="num">${p.yellows || 0}</td><td class="num">${p.reds || 0}</td><td class="num">${p.con || '-'}</td></tr>`).join('')}</tbody></table>`;
+}
+function setSquadView(v) {
+  state.sqView = v;
+  document.querySelectorAll('#sq-view button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('sq-hub').style.display = v === 'hub' ? '' : 'none';
+  $('sq-sheetwrap').style.display = v === 'hub' ? 'none' : '';
+  $('sq-sum').style.display = v === 'hub' ? 'none' : '';
+  if (v === 'hub') renderSquadHub();
 }
 function saveLineup() {
   if (!isDirty()) return;
@@ -844,10 +895,11 @@ function fxRow(f) {
 function renderFixtures() {
   document.querySelectorAll('#fx-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.fxMode));
   if (state.fxMode === 'table') {
-    const tables = [{ comp: D.standingsComp || 'Giải chính', rows: D.standings }, ...D.tables.filter((t) => t.comp !== D.standingsComp && t.rows.length)];
+    const cups = [...new Set(D.fixtures.map((f) => f.comp).filter(isCup))].map((c) => ({ comp: c, cup: true, rows: [] }));
+    const tables = [...allTables(), ...cups];
     const t = tables[state.fxTable] || tables[0];
     $('fx-body').innerHTML = `<div class="chips">${tables.map((x, i) => `<button class="chip${i === state.fxTable ? ' on' : ''}" data-tb="${i}">${esc(x.comp || 'Giải ' + (i + 1))}</button>`).join('')}</div>
-      <div class="card" style="padding:4px 6px">${t && t.rows.length ? `<table><thead><tr><th>#</th><th>CLB</th><th class="num">Tr</th><th class="num">T-H-B</th><th class="num">HS</th><th class="num">Đ</th></tr></thead><tbody>${t.rows.map((r, i) => `<tr class="${r.teamid === D.user ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.teamName)}</td><td class="num">${r.played}</td><td class="num">${r.w}-${r.d}-${r.l}</td><td class="num">${r.gd > 0 ? '+' + r.gd : r.gd}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có bảng xếp hạng.</div>'}</div>`;
+      <div class="card" style="padding:4px 6px">${t?.cup ? bracketHtml(t.comp) : t && t.rows.length ? `<table><thead><tr><th>#</th><th>CLB</th><th class="num">Tr</th><th class="num">T-H-B</th><th class="num">HS</th><th class="num">Đ</th></tr></thead><tbody>${t.rows.map((r, i) => `<tr class="${r.teamid === D.user ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.teamName)}</td><td class="num">${r.played}</td><td class="num">${r.w}-${r.d}-${r.l}</td><td class="num">${r.gd > 0 ? '+' + r.gd : r.gd}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có bảng xếp hạng.</div>'}</div>`;
     return;
   }
   const list = state.fxMode === 'next' ? D.fixtures.filter((f) => !isPlayed(f)) : D.fixtures.filter(isPlayed).reverse();
@@ -915,7 +967,10 @@ async function load() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     D = loadData(await res.json());
     const club = D.tMap.get(D.user);
-    $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}`;
+    const money = (v) => (v == null ? '' : v >= 1e6 ? ` • €${(v / 1e6).toFixed(1)}M` : ` • €${Math.round(v / 1e3)}K`);
+    const age = D.raw.liveUpdatedAt ? Math.round((Date.now() - Date.parse(D.raw.liveUpdatedAt)) / 60000) : null;
+    const fresh = age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
+    $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}${money(D.raw.transferBudget)}${fresh}`;
     $('loading').style.display = 'none';
     $('sq-club').innerHTML = '';
     state.clubId = D.user || D.teams[0]?.id || 0;
@@ -935,6 +990,8 @@ $('p-squad').addEventListener('click', onSquadClick);
 $('sq-sheet').addEventListener('change', () => { state.sheet = $('sq-sheet').value; clearSelection(); loadSquad(); drawSquad(); });
 $('sq-undo').addEventListener('click', () => { clearSelection(); loadSquad(); drawSquad(); });
 $('sq-commit').addEventListener('click', saveLineup);
+$('sq-view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSquadView(b.dataset.v); });
+$('sq-hub').addEventListener('click', (e) => { const r = e.target.closest('[data-info]'); if (r) openPlayer(D.pMap.get(Number(r.dataset.info))); });
 $('hub-xi').addEventListener('click', () => go('squad'));
 $('discover').addEventListener('click', () => { sendCommand({ action: 'DISCOVER_STATUS' }); toast('Đã gửi. Kết quả có sau lần đồng bộ kế tiếp.'); });
 $('p-squad').addEventListener('pointerdown', onDown);
