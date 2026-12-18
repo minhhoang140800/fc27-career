@@ -93,6 +93,8 @@ async function load(forceRemote = false) {
   }
   if (remote && (!local || forceRemote || local.base?.sha1 !== remote.save?.sha1)) { S = remote; C = E.createCareer(remote); persist(); }
   else if (local) { C = local; S = local.state || remote; }
+  // e-mails / social / chats are display-only: always take the PC's latest rendering of the same save
+  if (S && remote?.messages && S !== remote && S.save?.sha1 === remote.save?.sha1) S.messages = remote.messages;
   if (!S) { $('loading').textContent = 'Chưa có dữ liệu Career. Mở app Career Deck trên PC (có save Career FC 27) để gửi lên.'; return; }
   $('loading').style.display = 'none';
   // buttons on the main page's next-match card: career.html?act=match | day
