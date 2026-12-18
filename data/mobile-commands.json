@@ -1,9 +1,4 @@
 {
-  "commands": [
-    {
-      "action": "DISCOVER_STATUS",
-      "ts": 1797561751162
-    }
-  ],
-  "updatedAt": "2026-12-18T02:42:31.900Z"
+  "commands": [],
+  "lastProcessedAt": "2026-12-18T02:42:46.202Z"
 }
