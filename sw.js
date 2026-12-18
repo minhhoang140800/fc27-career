@@ -1,4 +1,4 @@
-const CACHE_NAME = 'career-deck-pwa-v5';
+const CACHE_NAME = 'career-deck-pwa-v6';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', (e) => {
