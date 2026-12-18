@@ -269,9 +269,11 @@ function shoot(match, side, opponent, attack, defense, advantage, list) {
   if (!shooter) return;
   // chance quality is skewed: many low-xG shots, a few big chances; mean = lambda / shots
   const xG = clamp((lambda / shotsPerMatch) * -Math.log(1 - random(match) * 0.995), 0.01, 0.75);
+  // finishing regresses to chance quality: a side far above its xG converts less (no 0-7 from 2 xG)
+  const overshoot = side.goals - side.xG;
   side.shots++;
   side.xG += xG;
-  const goal = random(match) < xG;
+  const goal = random(match) < xG * clamp(1 - 0.35 * overshoot, 0.25, 1.3);
   const outcome = goal ? 'goal' : random(match) < 0.24 ? 'corner' : 'save';
   event(match, list, 'shot', side, { playerId: shooter.id, playerName: shooter.name, xG: +xG.toFixed(3), outcome });
   if (goal) {
