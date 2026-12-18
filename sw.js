@@ -1,5 +1,5 @@
-const CACHE_NAME = 'career-deck-pwa-v7';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './career.html', './career-ui.js', './career-engine.js', './career-motion.js', './i18n.js'];
+const CACHE_NAME = 'career-deck-pwa-v8';
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './career.html', './career-ui.js', './career-engine.js', './career-motion.js', './career-season.js', './i18n.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

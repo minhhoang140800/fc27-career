@@ -5,6 +5,10 @@ export const LANG_KEY = 'cd_lang';
 export const lang = () => localStorage.getItem(LANG_KEY) || 'vi';
 
 const PHRASES = [
+  ['Chuyển sang mùa mới', 'Start next season'], ['Lịch sử mùa giải', 'Season history'],
+  ['Chưa có mùa đã kết thúc', 'No completed seasons'], ['Đã bắt đầu mùa mới', 'New season started'],
+  ['Đang mô phỏng', 'Simulating'], ['Kết thúc mùa', 'Finishing season'],
+
   ['Chọn hai cầu thủ để đổi chỗ.', 'Select two players to swap.'],
   ['Chưa thiết lập ngân sách Career', 'Set your Career budget first'],
   ['Đã lưu máy', 'Saved on device'], ['Đang lưu', 'Saving'],

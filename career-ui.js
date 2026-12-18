@@ -1,6 +1,5 @@
 // Career Deck – play the FC 27 career on the phone (UI). Logic lives in career-engine.js.
 import * as E from './career-engine.js';
-import { createMotion, tickMotion } from './career-motion.js';
 import { initLang, setLang, lang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,7 +112,7 @@ async function load(forceRemote = false) {
   go('home');
   // opened from the main page: go back there afterwards (it shows the phone progress too)
   if (act) returnHome = true;
-  if (act === 'match') { const fx = E.advanceToNextMatch(C); persist(); if (fx) openPreMatch(fx[0]); }
+  if (act === 'match') { const fx = await advanceToFixture(); persist(); if (fx) openPreMatch(fx[0]); }
   if (act === 'day') { document.getElementById('go-day')?.click(); setTimeout(() => { location.href = './'; }, 1500); }
 }
 
@@ -163,7 +162,7 @@ function renderHome() {
       <div class="vs">${side(f[7])}<b class="muted">VS</b>${side(f[8])}</div>
       <div class="grid2"><button class="btn" id="go-match">${left <= 0 ? 'Chuẩn bị trận' : 'Tiếp tục tới trận'}</button><button class="btn ghost" id="go-day">Qua 1 ngày</button></div>
       <details class="advance"><summary>Tua thời gian</summary><button class="btn ghost" id="go-quick">Sim nhanh trận kế tiếp</button></details>`;
-  } else html += '<div class="muted">Không còn trận nào trong lịch.</div>';
+  } else { const season=E.seasonStatus(C); html += `<b>Mùa giải ${season.year}/${season.year+1}</b><button class="btn" id="season-next" ${season.ready?'':'disabled'}>Chuyển sang mùa mới</button>`; }
   html += '</div>';
   const problems = squad(S.userTeamId).filter(p => p.inj || (p.fit != null && p.fit < 65));
   const expiring = squad(S.userTeamId).filter(p => p.con && p.con <= Math.floor(today / 10000) + 1);
@@ -191,6 +190,7 @@ function renderHome() {
   if(C.activeMatch) html = `<button class="btn" id="resume-match">Tiếp tục trận · ${C.activeMatch.minute}′</button>` + html;
   $('p-home').innerHTML = html;
   $('resume-match')?.addEventListener('click',()=>openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch)));
+  $('season-next')?.addEventListener('click',finishSeason);
   $('home-mail').onclick = () => go('inbox');
   document.querySelectorAll('[data-task]').forEach(b => b.onclick = () => playerSheet(Number(b.dataset.task)));
   document.querySelector('[data-team-task]')?.addEventListener('click', () => { squadView = 'hub'; go('squad'); });
@@ -198,9 +198,9 @@ function renderHome() {
   $('t-rank').onclick = () => { compTab = 'table'; go('comp'); };
   $('t-tr').onclick = () => go('transfer');
   $('t-ib').onclick = () => go('inbox');
-  $('go-match')?.addEventListener('click', () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = E.advanceToNextMatch(C); persist(); if (fx) openPreMatch(fx[0] ?? fx.index ?? fx); });
-  $('go-day')?.addEventListener('click', () => { if(C.activeMatch){toast('Hãy hoàn tất trận đang chơi');return;} const r = E.advanceDay(C); persist(); toast(`Ngày ${fmtDate(r.date)} • ${r.simulated} trận khác đã xong${r.userMatchToday ? ' • Hôm nay có trận của bạn' : ''}`); renderAll(); });
-  $('go-quick')?.addEventListener('click', () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = E.advanceToNextMatch(C); if (fx) { E.quickSim(C, fx[0] ?? fx.index ?? fx); persist(); toast('Đã sim xong trận.'); renderAll(); } });
+  $('go-match')?.addEventListener('click', async () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = await advanceToFixture(); persist(); if (fx) openPreMatch(fx[0] ?? fx.index ?? fx); });
+  $('go-day')?.addEventListener('click', async () => { if(C.activeMatch){toast('Hãy hoàn tất trận đang chơi');return;} await new Promise(r=>setTimeout(r,0)); const r = E.advanceDay(C); persist(); toast(`Ngày ${fmtDate(r.date)} • ${r.simulated} trận khác đã xong${r.userMatchToday ? ' • Hôm nay có trận của bạn' : ''}`); renderAll(); });
+  $('go-quick')?.addEventListener('click', async () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = await advanceToFixture(); if (fx) { E.quickSim(C, fx[0] ?? fx.index ?? fx, {userTactic:Number(localStorage.getItem('cd_tac')||0)}); persist(); toast('Đã sim xong trận.'); renderAll(); } });
 }
 
 /* ---------- players: fitness ring, stats ---------- */
@@ -323,7 +323,7 @@ function openPreMatch(fi) {
   bindTac($('pm-tac'), (v) => { tac = v; localStorage.setItem('cd_tac', v); });
   $('pm-back').onclick = () => { closeMx(); renderAll(); };
   $('pm-go').onclick = () => { persist(); openMatch(fi, tac); };
-  $('pm-quick').onclick = () => { E.quickSim(C, fi); persist(); const r = C.progress.results[fi]; closeMx(); toast(r ? `Kết quả: ${teamName(f[7])} ${r.homeGoals} - ${r.awayGoals} ${teamName(f[8])}` : 'Đã sim xong trận.'); if (returnHome) { clearTimeout(saveTimer); kvSet('career', JSON.stringify(C)).finally(() => { location.href = './'; }); } else renderAll(); };
+  $('pm-quick').onclick = () => { E.quickSim(C, fi, {userTactic:tac}); persist(); const r = C.progress.results[fi]; closeMx(); toast(r ? `Kết quả: ${teamName(f[7])} ${r.homeGoals} - ${r.awayGoals} ${teamName(f[8])}` : 'Đã sim xong trận.'); if (returnHome) { clearTimeout(saveTimer); kvSet('career', JSON.stringify(C)).finally(() => { location.href = './'; }); } else renderAll(); };
 }
 
 /* ---------- live match ---------- */
@@ -384,30 +384,10 @@ function drawPlayers() {
 // The tactic slider changes how high and wide the user's team plays. The ball carrier runs with the ball,
 // the nearest defender presses him. Engine events (shots, saves, goals, corners) send the ball to the box.
 const clampP = (v) => Math.max(3, Math.min(97, v));
-function initMotion() {
-  const players = [];
-  for (const u of [true, false]) for (const p of sideList(u)) {
-    const a=anchorOf(p.id,u);
-    players.push({...p,user:u,gk:!!a.gk,left:a.left,top:a.top,baseLeft:a.left,baseTop:a.top});
-  }
-  M.motion = M.motion || createMotion(players, M.seed);
-  placeAll();
-}
+function initMotion() { placeAll(); }
 function sideList(u) { return (u ? mySide() : oppSide()).lineup; }
-function syncMotionRoster() {
-  if (!M?.motion) return;
-  const ids = new Set([...mySide().lineup,...oppSide().lineup].map(p=>p.id));
-  M.motion.players = M.motion.players.filter(p=>ids.has(p.id));
-  for(const u of [true,false]) for(const p of sideList(u)) if(!M.motion.players.some(q=>q.id===p.id)) {
-    const a=anchorOf(p.id,u); M.motion.players.push({...p,user:u,gk:!!a.gk,left:a.left,top:a.top,baseLeft:a.left,baseTop:a.top,vx:0,vy:0});
-  }
-  if (!ids.has(M.motion.owner)) M.motion.owner=null;
-  if (M.motion.flight && !ids.has(M.motion.flight.to)) M.motion.flight=null;
-}
-function motionTick() {
-  if (!M || M.finished || M._panel === 'subs') return;
-  if((M.motionTicks||0)<24){tickMotion(M.motion,.1,mySide().tactic || 0);M.motionTicks=(M.motionTicks||0)+1;} placeAll();
-}
+function syncMotionRoster() { E.syncSpatialRoster(M); }
+function motionTick() { if(!M || M.finished || M._panel==='subs') return; E.advanceMatchTick(M); placeAll(); }
 function placeAll() {
   if(!M?.motion) return;
   M._pos = new Map(M.motion.players.map(p=>[p.id,{left:p.left,top:p.top}])); PXY=M._pos;
@@ -419,8 +399,8 @@ function motionKickoff() {}
 let anim = null;
 const DOTV = ['face', 'num', 'ovr']; const DOTV_LABEL = { face: '🙂 Mặt', num: '# Số áo', ovr: 'OVR' };
 function openMatch(fixtureIndex, tac = 0, resumed = null) {
-  // a new seed each time: playing the match again does not replay the same result
-  M = resumed || E.startMatch(C, fixtureIndex, { userTactic: tac, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
+  // Shared seed and tactics make Quick Sim and watched matches reproducible.
+  M = resumed || E.startMatch(C, fixtureIndex, { userTactic: tac });
   if(resumed) tac = (resumed.home.user ? resumed.home : resumed.away).tactic;
   const f = S.fixtures.find((x) => x[0] === fixtureIndex);
   M._f = f; M._feed = M._feed || []; M._panel = 'pitch';
@@ -766,11 +746,13 @@ function renderInbox() {
 /* ---------- sync ---------- */
 async function renderSync() {
   const archives = await archiveList();
-  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v3.5.0</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v3.6.0</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  <div class="card stack"><b>Lịch sử mùa giải</b>${(C.seasonHistory||[]).map((h,i)=>`<button class="li task" data-history="${i}">${h.year}/${h.year+1} ›</button>`).join('') || '<span class="muted">Chưa có mùa đã kết thúc</span>'}</div>
   <div class="card stack"><b>Tùy chỉnh</b><label>Màu nhấn<select id="pref-accent"><option value="teal">Xanh ngọc</option><option value="blue">Xanh dương</option><option value="violet">Tím</option></select></label><label>Ngân sách Career (triệu €)<input id="pref-budget" type="number" min="0" max="10000" value="${C.progress.budget == null ? '' : C.progress.budget/1e6}"></label><button class="btn ghost" id="prefs-save">Lưu tùy chỉnh</button></div>
   <div class="card stack"><b>Đội hình đã lưu</b><button class="btn ghost" id="preset-save">Lưu đội hình hiện tại</button>${Object.keys(C.presets || {}).map((k,i)=>`<button class="li task" data-preset="${i}">${esc(k)} ›</button>`).join('')}</div>
   <div class="card stack"><b>Ngôn ngữ / Language</b><div class="seg" id="sy-lang"><button data-l="vi">Tiếng Việt</button><button data-l="en">English</button></div></div>
   <a class="btn ghost mode-link" href="./index.html?mode=connected">Kết nối FC 27 ↗</a><button class="btn ghost" id="more-mail">Hộp thư</button>`;
+  document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>showSeasonHistory(Number(b.dataset.history)));
   $('more-mail').onclick=()=>go('inbox');
   $('sy-lang').onclick=e=>{ const b=e.target.closest('[data-l]'); if(b) setLang(b.dataset.l); };
   $('pref-accent').value=localStorage.getItem('cd_accent')||'teal';
@@ -832,6 +814,7 @@ function openSheet(html, onClose) { sheetFocus = document.activeElement; $('shee
 function closeSheet() { $('sheet-bg').classList.remove('on'); const f = sheetClose; sheetClose = null; f?.(); sheetFocus?.focus?.(); }
 $('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg') || e.target.closest('[data-close]')) closeSheet(); });
 function go(p) {
+  if(transitioning || advancing){toast('Đang mô phỏng, vui lòng chờ');return;}
   page = p;
   document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + p));
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === p));
@@ -878,3 +861,38 @@ function comparePlayer(id) {
 }
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('sheet-bg').classList.contains('on')) closeSheet();});
+
+let transitioning=false;
+async function finishSeason() {
+  if(transitioning)return;transitioning=true;
+  const button=$('season-next');if(button)button.disabled=true;
+  $('nav').inert=true;
+  try {
+    await flushCareer(); await kvSet('archive-'+Date.now(),JSON.stringify(C));
+    const pending=E.seasonPendingFixtures(C);
+    for(let i=0;i<pending.length;i++) {
+      E.quickSim(C,pending[i]);
+      if(i%8===0){if(button)button.textContent=`Kết thúc mùa · ${i+1}/${pending.length}`;await new Promise(r=>setTimeout(r,0));}
+    }
+    E.rolloverSeason(C); S=C; await flushCareer();transitioning=false;go('home');toast('Đã bắt đầu mùa mới');
+  } catch(e) {toast(e.message);if(button)button.disabled=false;} finally {transitioning=false;$('nav').inert=false;}
+}
+
+let advancing=false;
+async function advanceToFixture() {
+  if(advancing) return null; advancing=true;
+  try {
+    for(let day=0;day<=330;day++) {
+      const f=E.nextUserFixture(C); if(!f)return null;
+      if(f[3]===C.progress.date)return f;
+      const b=$('go-match'); if(b){b.disabled=true;b.textContent='Đang mô phỏng · '+fmtDate(C.progress.date);}
+      await new Promise(r=>setTimeout(r,0)); E.advanceDay(C);
+      if(day%7===0)await flushCareer();
+    }
+    throw Error('Chưa tìm được trận kế tiếp');
+  } finally { advancing=false;persist();renderTop();const b=$('go-match');if(b)b.disabled=false; }
+}
+function showSeasonHistory(index) {
+  const h=C.seasonHistory[index];
+  openSheet(`<b>Mùa ${h.year}/${h.year+1}</b>${Object.entries(h.tables).map(([g,rows])=>`<details ${rows.some(r=>r[2]===S.userTeamId)?'open':''}><summary>${esc(compName(Number(g)))}</summary><table><thead><tr><th>#</th><th>CLB</th><th>Trận</th><th>Điểm</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r[2]===S.userTeamId?'me':''}"><td>${i+1}</td><td>${esc(teamName(r[2]))}</td><td>${r[3]+r[4]+r[5]}</td><td>${r[8]}</td></tr>`).join('')}</tbody></table></details>`).join('')}<button class="btn" data-close>Đóng</button>`);
+}

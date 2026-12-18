@@ -19,6 +19,7 @@ function lane(a, b, p) {
   return dist(p,{left:a.left+dx*t,top:a.top+dy*t});
 }
 export function tickMotion(s, dt = .1, tactic = 0) {
+  const tactics = typeof tactic === 'number' ? {user:tactic,other:0} : tactic;
   dt = clamp(dt,.01,.2); s.clock += dt;
   s.events ||= []; s.possessionTicks ||= {user:0,other:0};
   if (s.hold > 0) { s.hold -= dt; if (s.hold <= 0 && s.restart != null) { kickoff(s,s.restart); s.restart = null; } else if(s.hold<=0 && s.savedBy != null) {s.owner=s.savedBy; s.savedBy=null;s.decision=.7;} return s; }
@@ -32,7 +33,7 @@ export function tickMotion(s, dt = .1, tactic = 0) {
     if (p.gk) { x = 50 + (s.ball.left-50)*.18; y = p.user ? 91 : 9; }
     else {
       const progress = p.user ? 100-s.ball.top : s.ball.top;
-      const shift = own ? 10 + progress*.29 + (p.user?tactic*2:0) : (progress-50)*.25-4;
+      const shift = own ? 10 + progress*.29 + ((p.user?tactics.user:tactics.other)*2) : (progress-50)*.25-4;
       x = 50 + (p.baseLeft-50)*(own?1.12:.84) + (s.ball.left-50)*(own?.12:.28);
       y = p.baseTop + dir*shift;
       if (own && owner && p.id !== owner.id && p.group === 'FWD') y += dir*9;
@@ -68,20 +69,24 @@ export function tickMotion(s, dt = .1, tactic = 0) {
   s.decision-=dt;
   const opponents=s.players.filter(p=>p.user!==owner.user&&!p.gk);
   const pressure=opponents.reduce((m,p)=>Math.min(m,dist(p,owner)),100);
-  if(pressure<2.7 && rand(s)<dt*.65) {
-    const p=opponents.slice().sort((a,b)=>dist(a,owner)-dist(b,owner))[0]; s.owner=p.id; s.decision=.9; s.stats.tackles++; s.action='tackle'; return s;
+  const challenger=pressure<2.7 ? opponents.slice().sort((a,b)=>dist(a,owner)-dist(b,owner))[0] : null;
+  if(challenger && rand(s)<dt*.65*Math.exp((challenger.ovr-owner.ovr)/25)) {
+    const p=challenger; s.owner=p.id; s.decision=.9; s.stats.tackles++; s.action='tackle'; return s;
   }
   if(s.decision>0) return s;
   const goalDistance = owner.user ? owner.top : 100-owner.top;
   if(!owner.gk && goalDistance < 25 && (goalDistance<16 || rand(s)<.5)) {
     const keeper=s.players.find(p=>p.user!==owner.user&&p.gk);
     const angle=Math.abs(owner.left-50);
-    const xG=clamp(.17 - goalDistance*.004 - angle*.003 + ((owner.ovr||70)-(keeper?.ovr||70))*.0015,.02,.32);
+    const teammates=s.players.filter(p=>p.user===owner.user), rivals=s.players.filter(p=>p.user!==owner.user);
+    const avg=ps=>ps.reduce((a,p)=>a+p.ovr,0)/Math.max(1,ps.length);
+    const advantage=Math.exp((avg(teammates)-avg(rivals))/12);
+    const xG=clamp((.12 - goalDistance*.003 - angle*.002 + ((owner.ovr||70)-(keeper?.ovr||70))*.002)*advantage,.012,.4);
     const goal=rand(s)<xG, assist=s.players.find(p=>p.id===s.lastPasser&&p.user===owner.user&&p.id!==owner.id);
     const outcome=goal?'goal':rand(s)<.64?'save':'miss';
     s.events.push({type:'shot',user:owner.user,playerId:owner.id,playerName:owner.name,xG,outcome,left:owner.left,top:owner.top});
     if(goal) {s.events.push({type:'goal',user:owner.user,playerId:owner.id,playerName:owner.name,assistId:assist?.id??null,assistName:assist?.name??null});s.restart=!owner.user;s.hold=1;}
-    else {s.events.push({type:outcome,user:outcome==='save'?!owner.user:owner.user,playerId:outcome==='save'?keeper?.id:owner.id,playerName:outcome==='save'?keeper?.name:owner.name});s.savedBy=keeper?.id;s.hold=.65;}
+    else {s.events.push({type:outcome,user:outcome==='save'?!owner.user:owner.user,playerId:outcome==='save'?(keeper?.id??null):owner.id,playerName:outcome==='save'?(keeper?.name??null):owner.name});s.savedBy=keeper?.id;s.hold=.65;}
     s.ball={left:goal?50:(keeper?.left||50),top:owner.user?3:97};s.owner=null;s.flight=null;s.action=goal?'goal':'shot';s.lastPasser=null;
     return s;
   }
