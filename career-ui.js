@@ -1,5 +1,6 @@
 // Career Deck – play the FC 27 career on the phone (UI). Logic lives in career-engine.js.
 import * as E from './career-engine.js';
+import { initLang, setLang, lang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +43,7 @@ let returnHome = false; // opened from the main page's next-match card
 let page = 'home';
 const P = () => C.players || S.players; // engine keeps its own copy (team changes)
 const playerRow = (id) => { const list = P(); return list.find ? list.find((p) => (Array.isArray(p) ? p[0] : p.id) === id) : null; };
-const pv = (p) => Array.isArray(p) ? { id: p[0], name: p[1], teamId: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], fit: p[13] ?? null, mor: p[14] ?? null, form: p[15] ?? null, inj: p[16] === 1 } : p;
+const pv = (p) => Array.isArray(p) ? { id: p[0], name: p[1], teamId: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], jersey: p[8], con: p[9], loan: p[10] === 1, female: p[12] === 1, fit: p[13] ?? null, mor: p[14] ?? null, form: p[15] ?? null, inj: p[16] === 1 } : p;
 const face = (p) => { const ini = esc(String(p.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()); return `<div class="face"><img alt="" loading="lazy" src="https://cdn.futwiz.com/assets/img/fc26/faces/${Number(p.id)}.png" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><span>${ini}</span></div>`; };
 const fitBar = (p) => p.fit == null ? '' : `<div class="fit"><i style="width:${p.fit}%;background:${p.fit >= 75 ? 'var(--ok)' : p.fit >= 50 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`;
 const mood = (p) => p.mor == null ? '' : `<span title="Tinh thần ${p.mor}">${p.mor >= 85 ? '😄' : p.mor >= 70 ? '🙂' : p.mor >= 55 ? '😐' : p.mor >= 35 ? '🙁' : '😠'}</span>`;
@@ -245,24 +246,28 @@ function board(host, L, opts = {}) {
   };
   const tokOf = (k) => host.querySelector(k.kind === 'slot' ? `.stok[data-i="${k.i}"]` : `.btok[data-k="${k.kind}"][data-i="${k.i}"]`);
   const refresh = (k) => { const el = tokOf(k); if (el) el.innerHTML = k.kind === 'slot' ? tokHTML(L.slots[k.i].playerid, POS_CODE[L.slots[k.i].posId]) : benchHTML(idAt(L, k)); };
-  const clear = () => { host.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel')); pick = null; };
+  const clear = () => { host.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel')); pick = null; setHint(); };
+  // the picked player stays picked when switching between Dự bị / Dự phòng (to swap a sub with a reserve)
+  const setHint = () => { const h = host.querySelector('.bhint'); if (!h) return; const id = pick ? idAt(L, pick) : null; h.innerHTML = id != null ? `Đã chọn <b>${esc(nameOf(id))}</b> — chạm người muốn đổi (có thể chuyển tab Dự bị / Dự phòng).` : esc(opts.hint || 'Chạm 2 cầu thủ để đổi chỗ (trên sân, dự bị hoặc dự phòng). Vị trí màu vàng là đá trái sở trường.'); };
   host.onclick = (e) => {
     if (e.target.closest('[data-auto]')) { autoPick(L); clear(); draw(); opts.onChange?.(); return; }
-    const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; if (pick && pick.kind !== 'slot') clear(); redrawBench(); return; }
+    const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; redrawBench(); if (pick) { tokOf(pick)?.classList.add('sel'); setHint(); } return; }
     const t = e.target.closest('[data-k]'); if (!t) return;
     const k = { kind: t.dataset.k, i: Number(t.dataset.i) };
-    if (!pick) { pick = k; t.classList.add('sel'); return; }
+    if (!pick) { pick = k; t.classList.add('sel'); setHint(); return; }
     if (pick.kind === k.kind && pick.i === k.i) { clear(); return; }
     const a = idAt(L, pick), b = idAt(L, k);
     if (opts.onPair) { const r = opts.onPair(pick, k, a, b); if (r !== true) { clear(); if (r === 'redraw') { refresh(pick); refresh(k); redrawBench(); host.querySelector('.bsv').innerHTML = sum(); } return; } }
-    if (pick.kind !== 'slot' && k.kind !== 'slot') { clear(); return; } // bench <-> reserve: nothing to change on the pitch
+    if (pick.kind === k.kind && pick.kind !== 'slot') { clear(); return; } // two subs (or two reserves): same list, nothing to change
     setAt(L, pick, b); setAt(L, k, a);
-    refresh(pick); refresh(k); clear();
+    refresh(pick); refresh(k); if (pick.kind !== 'slot' && k.kind !== 'slot') redrawBench(); clear(); setHint();
     host.querySelector('.bsv').innerHTML = sum();
     opts.onChange?.();
   };
   draw();
 }
+// the phone line-up is also the main page's Team sheet (index.html reads it from IndexedDB)
+function lineupChanged() { C.lineupEdited = Date.now(); persist(); }
 // strongest available XI for the current formation (keeps the formation's positions)
 function autoPick(L) {
   const grp = (posId) => posGroup(POS_CODE[posId]);
@@ -293,7 +298,7 @@ function openPreMatch(fi) {
     <div class="tacbox" id="pm-tac">${tacHTML(tac)}</div>
     <div class="ctrl"><button class="btn ghost" id="pm-quick">⚡ Sim nhanh</button><button class="btn" id="pm-go" style="flex:2">▶ Bắt đầu trận</button></div>`;
   $('mx').classList.add('on');
-  if (L) board($('pm-board'), L, { onChange: persist, hint: 'Xếp đội hình cho trận này: chạm 2 cầu thủ để đổi chỗ. Vị trí màu vàng là đá trái sở trường.' });
+  if (L) board($('pm-board'), L, { onChange: lineupChanged, hint: 'Xếp đội hình cho trận này: chạm 2 cầu thủ để đổi chỗ. Vị trí màu vàng là đá trái sở trường.' });
   else $('pm-board').innerHTML = '<div class="muted">Không có đội hình từ game, máy sẽ tự xếp.</div>';
   bindTac($('pm-tac'), (v) => { tac = v; localStorage.setItem('cd_tac', v); });
   $('pm-back').onclick = () => { closeMx(); renderAll(); };
@@ -313,20 +318,30 @@ const SPOT = { GK: [5, 50], SW: [14, 50], RWB: [27, 88], RB: [20, 84], RCB: [17,
 let PXY = new Map();
 const mySide = () => (M.userSide === 'away' ? M.away : M.home);
 const oppSide = () => (M.userSide === 'away' ? M.home : M.away);
+// ---- formation anchors on the vertical match pitch (user attacks up, opponent attacks down) ----
 function matchRoles() {
-  // CPU side: one role per starter from his main position (two players with the same position spread out)
   M._role = new Map();
   const used = new Map();
   for (const p of oppSide().lineup) {
     let code = pInfo(p.id)?.pos; if (!SPOT[code]) code = { GK: 'GK', DEF: 'CB', MID: 'CM', FWD: 'ST' }[p.group] || 'CM';
     let [x, y] = SPOT[code]; const n = used.get(code) || 0; used.set(code, n + 1);
     if (n) y = Math.min(92, Math.max(8, y + (n % 2 ? 14 : -14) * Math.ceil(n / 2)));
-    M._role.set(p.id, { left: 100 - y, top: 6 + (x - 5) / 42 * 42, gk: code === 'GK' });
+    M._role.set(p.id, { left: 100 - y, top: 6 + (x - 5) / 42 * 42, gk: code === 'GK', line: x });
   }
 }
 function userXY(id) {
   const x = M._board.slots.find((s) => s.playerid === id); if (!x) return null;
   const q = slotXY(x); return { left: q.left, top: 50 + (q.top - 10) / 81 * 44, gk: x.posId === 0 };
+}
+const anchorOf = (id, u) => (u ? userXY(id) : M._role.get(id)) || { left: 50, top: u ? 75 : 25 };
+// ---- what a dot shows: face, shirt number or OVR (button on the pitch cycles) ----
+let dotView = localStorage.getItem('cd_dotview') || 'face';
+function dotInner(p) {
+  const info = pInfo(p.id);
+  if (dotView === 'num') return `<b>${info?.jersey > 0 ? info.jersey : (p.ovr ?? '')}</b>`;
+  if (dotView === 'ovr') return `<b>${p.ovr ?? ''}</b>`;
+  const num = info?.jersey > 0 ? info.jersey : '';
+  return `<b class="fc">${info ? face(info) : ''}</b>${num !== '' ? `<em>${num}</em>` : ''}`;
 }
 function drawPlayers() {
   const pitch = $('vp'); if (!pitch || !M) return;
@@ -336,13 +351,107 @@ function drawPlayers() {
   let html = '';
   for (const [side, cls] of [[mySide(), 'u'], [oppSide(), 'o']]) {
     for (const p of side.lineup) {
-      const r = cls === 'u' ? (userXY(p.id) || { left: 50, top: 75 }) : (M._role.get(p.id) || { left: 50, top: 25 });
+      const r = PXY.get(p.id) || M._pos?.get(p.id) || anchorOf(p.id, cls === 'u');
       PXY.set(p.id, r);
-      html += `<div class="md ${cls}${r.gk ? ' gk' : ''}" data-pid="${p.id}" style="left:${r.left}%;top:${r.top}%"><b>${p.ovr ?? ''}</b><span>${esc(shortName(p.name))}</span></div>`;
+      html += `<div class="md ${cls}${anchorOf(p.id, cls === 'u').gk ? ' gk' : ''} v-${dotView}" data-pid="${p.id}" style="left:${r.left}%;top:${r.top}%">${dotInner(p)}<span>${esc(shortName(p.name))}</span></div>`;
     }
   }
   pitch.insertAdjacentHTML('beforeend', html);
+  M._els = new Map([...pitch.querySelectorAll('.md')].map((n) => [Number(n.dataset.pid), n]));
 }
+// ---- movement: every tick the ball moves (pass / dribble / turnover) and both teams shift as a block ----
+// own possession: the block pushes up and spreads; defending: it drops, narrows and slides towards the ball.
+// The tactic slider changes how high and wide the user's team plays. The ball carrier runs with the ball,
+// the nearest defender presses him. Engine events (shots, saves, goals, corners) send the ball to the box.
+const clampP = (v) => Math.max(3, Math.min(97, v));
+function initMotion() {
+  M._ball = { left: 50, top: 50 }; M._own = Math.random() < 0.5 ? 'u' : 'o'; M._carrier = null; M._hold = 0; M._t = 0;
+  M._pos = new Map();
+}
+function shareU() { const h = M.possession?.home ?? 50; return (M.userSide === 'away' ? 100 - h : h) / 100; }
+function sideList(u) { return (u ? mySide() : oppSide()).lineup; }
+function pickReceiver(u) {
+  // forward-biased pass to a team-mate near the ball (never the keeper unless under pressure)
+  const list = sideList(u).filter((p) => p.id !== M._carrier && !anchorOf(p.id, u).gk);
+  if (!list.length) return null;
+  const b = M._ball; let tot = 0;
+  const w = list.map((p) => { const a = M._pos.get(p.id) || anchorOf(p.id, u); const fwd = u ? b.top - a.top : a.top - b.top; const d = Math.hypot(a.left - b.left, a.top - b.top);
+    const v = Math.max(0.05, (1 + fwd / 25)) * Math.exp(-d / 28); tot += v; return v; });
+  let r = Math.random() * tot; for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; } return list[list.length - 1];
+}
+function motionTick() {
+  if (!M || M.finished || M._panel === 'subs') return;
+  M._t++;
+  if (M._hold > 0) M._hold--;
+  else {
+    // turnover so that, over time, the user's share of the ball matches the engine's possession
+    const s = shareU(); const k = 0.22;
+    if (M._own === 'u' ? Math.random() < k * (1 - s) : Math.random() < k * s) { M._own = M._own === 'u' ? 'o' : 'u'; M._carrier = null; }
+    const u = M._own === 'u';
+    const rec = M._carrier == null || Math.random() < 0.6 ? pickReceiver(u) : null; // pass, or keep dribbling
+    if (rec) M._carrier = rec.id;
+    const c = M._carrier != null ? (M._pos.get(M._carrier) || anchorOf(M._carrier, u)) : null;
+    if (c) M._ball = { left: clampP(c.left + (Math.random() - 0.5) * 4), top: clampP(c.top + (u ? -3 : 3)) };
+  }
+  placeAll();
+}
+function placeAll() {
+  const b = M._ball; const tac = mySide().tactic || 0;
+  const pos = new Map();
+  for (const u of [true, false]) {
+    const own = (M._own === 'u') === u;
+    const prog = u ? (100 - b.top) / 100 : b.top / 100; // how far the ball is towards the goal this side attacks
+    const t = u ? tac : 0;
+    // vertical shift of the block (positive = towards the goal this side attacks)
+    const shift = own ? 8 + 3 * t + prog * 16 : -3 + 2 * t + (prog - 0.5) * 10;
+    const width = own ? 1.08 + 0.03 * t : 0.82;
+    const slide = (b.left - 50) * (own ? 0.15 : 0.32);
+    for (const p of sideList(u)) {
+      const a = anchorOf(p.id, u);
+      const jx = Math.sin((M._t + p.id % 17) * 0.7) * 1.6, jy = Math.cos((M._t + p.id % 13) * 0.6) * 1.4;
+      let left, top;
+      if (a.gk) { left = 50 + (a.left - 50) + (b.left - 50) * 0.15; top = a.top + (u ? -1 : 1) * (own ? 3 : 0); }
+      else {
+        left = 50 + (a.left - 50) * width + slide + jx;
+        top = a.top + (u ? -shift : shift) + jy;
+        // stay goal-side when defending: never behind the own goal line area
+        top = u ? Math.min(top, 90) : Math.max(top, 10);
+      }
+      pos.set(p.id, { left: clampP(left), top: clampP(top) });
+    }
+  }
+  // ball carrier on the ball, nearest opponent presses
+  if (M._carrier != null && pos.has(M._carrier)) {
+    pos.set(M._carrier, { left: b.left, top: clampP(b.top + (M._own === 'u' ? 2.5 : -2.5)) });
+    let best = null, bd = 1e9;
+    for (const p of sideList(M._own !== 'u')) { if (anchorOf(p.id, M._own !== 'u').gk) continue; const q = pos.get(p.id); const d = Math.hypot(q.left - b.left, q.top - b.top); if (d < bd) { bd = d; best = p.id; } }
+    if (best != null) { const q = pos.get(best); pos.set(best, { left: q.left + (b.left - q.left) * 0.65, top: q.top + (b.top - q.top) * 0.65 }); }
+  }
+  M._pos = pos; PXY = pos;
+  const dur = Math.max(0.25, 0.7 / speed);
+  for (const [id, q] of pos) { const el = M._els?.get(id); if (el) { el.style.transitionDuration = dur + 's'; el.style.left = q.left + '%'; el.style.top = q.top + '%'; } }
+  const ball = $('mx-ball'); if (ball) { ball.style.transitionDuration = dur + 's'; ball.style.left = b.left + '%'; ball.style.top = b.top + '%'; }
+}
+// engine events drive the ball: shots to the box, saves to the keeper, goals into the net, restart after a goal
+function motionEvent(e, myId) {
+  if (!e.teamId) return;
+  const u = e.teamId === myId;
+  const goalTop = u ? 2 : 98;
+  if (['shot', 'miss', 'save', 'goal', 'corner'].includes(e.type)) {
+    M._own = u ? 'u' : 'o';
+    if (e.playerId != null && (M._pos.has(e.playerId))) M._carrier = e.playerId;
+    if (e.type === 'goal') { M._ball = { left: 44 + Math.random() * 12, top: goalTop }; M._hold = 3; M._afterGoal = u ? 'o' : 'u'; }
+    else if (e.type === 'corner') { M._ball = { left: Math.random() < 0.5 ? 3 : 97, top: u ? 3 : 97 }; M._hold = 2; }
+    else if (e.type === 'save') { M._ball = { left: 45 + Math.random() * 10, top: u ? 7 : 93 }; M._own = u ? 'o' : 'u'; M._carrier = null; M._hold = 2; }
+    else { M._ball = { left: 30 + Math.random() * 40, top: u ? 14 + Math.random() * 6 : 80 + Math.random() * 6 }; M._hold = 1; }
+    placeAll();
+  }
+  document.querySelectorAll('#vp .md.act').forEach((n) => n.classList.remove('act'));
+  if (e.playerId != null) M._els?.get(e.playerId)?.classList.add('act');
+}
+function motionKickoff() { if (!M._afterGoal || M._hold > 0) return; M._own = M._afterGoal; M._afterGoal = null; M._carrier = null; M._ball = { left: 50, top: 50 }; M._pos = new Map(); placeAll(); }
+let anim = null;
+const DOTV = ['face', 'num', 'ovr']; const DOTV_LABEL = { face: '🙂 Mặt', num: '# Số áo', ovr: 'OVR' };
 function openMatch(fixtureIndex, tac = 0) {
   // a new seed each time: playing the match again does not replay the same result
   M = E.startMatch(C, fixtureIndex, { userTactic: tac, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
@@ -361,7 +470,7 @@ function openMatch(fixtureIndex, tac = 0) {
     <div class="pbar"><i id="mx-ph" class="${M.userSide === 'home' ? 'u' : 'o'}" style="width:50%">50%</i><i id="mx-pa" class="${M.userSide === 'away' ? 'u' : 'o'}" style="width:50%">50%</i></div>
     <div class="lastev"><span id="mx-last">Trận đấu bắt đầu</span><button class="iconb" id="mx-play">⏸</button><button class="iconb" id="mx-speed">${speed}x</button><button class="iconb" id="mx-end" aria-label="Tới cuối trận">⏭</button></div>
     <div class="mxbody">
-      <div class="mpanel on" id="mp-pitch"><div class="vpitch" id="vp">${PITCH_LINES}<div class="ball" id="mx-ball"></div></div></div>
+      <div class="mpanel on" id="mp-pitch"><div class="vpitch" id="vp">${PITCH_LINES}<div class="ball" id="mx-ball"></div><button class="dotv" id="mx-dv" aria-label="Kiểu hiển thị">${DOTV_LABEL[dotView]}</button></div></div>
       <div class="mpanel" id="mp-subs"></div>
       <div class="mpanel" id="mp-feed"><div class="feed" id="mx-feed"></div></div>
       <div class="mpanel" id="mp-stats"></div>
@@ -369,7 +478,10 @@ function openMatch(fixtureIndex, tac = 0) {
     <div class="tacbox" id="mx-tacbox">${tacHTML(tac)}</div>
     <div class="mtabs"><button data-p="subs"><i>⇄</i>Thay người <small id="mx-subn">0/5</small></button><button data-p="feed"><i>☰</i>Diễn biến</button><button data-p="stats"><i>▮▮</i>Thông số</button></div>`;
   $('mx').classList.add('on');
+  initMotion();
   drawPlayers();
+  placeAll();
+  $('mx-dv').onclick = () => { dotView = DOTV[(DOTV.indexOf(dotView) + 1) % DOTV.length]; localStorage.setItem('cd_dotview', dotView); $('mx-dv').textContent = DOTV_LABEL[dotView]; drawPlayers(); placeAll(); };
   $('mx-play').onclick = () => { if (timer) pause(); else run(); };
   $('mx-speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; localStorage.setItem('cd_speed2', speed); $('mx-speed').textContent = speed + 'x'; if (timer) { pause(); run(); } };
   bindTac($("mx-tacbox"), (v) => { E.setTactic(M, v); localStorage.setItem('cd_tac', v); });
@@ -383,7 +495,7 @@ function showPanel(p) {
   document.querySelectorAll('#mx .mpanel').forEach((n) => n.classList.toggle('on', n.id === 'mp-' + p));
   document.querySelectorAll('#mx .mtabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
   if (p === 'subs') { pause(); renderSubs(); }
-  else if (wasSubs && !M.finished) { drawPlayers(); run(); }
+  else if (wasSubs && !M.finished) { drawPlayers(); placeAll(); run(); }
   if (p === 'stats') $('mp-stats').innerHTML = statsHTML();
 }
 // substitutions on the tactics board: tap a player on the pitch, then a substitute (or two players on the pitch to swap positions)
@@ -447,26 +559,12 @@ function step() {
   for (const e of evs) {
     const txt = evText(e);
     if (txt) { M._feed.unshift({ min: e.minute ?? M.minute, cls: e.type === 'goal' ? 'goal' : '', text: txt }); if ($('mx-last') && e.type !== 'corner') $('mx-last').textContent = `${e.minute ?? M.minute}' • ${txt}`; }
-    if (e.teamId && $('mx-ball')) {
-      const mineEv = e.teamId === myId; // the user attacks up
-      const at = e.playerId != null ? PXY.get(e.playerId) : null;
-      let x, y;
-      if (e.type === 'goal') { x = 44 + Math.random() * 12; y = mineEv ? 3 : 97; }
-      else if (at) { x = at.left; y = e.type === 'save' ? at.top : mineEv ? Math.max(12, at.top - 25) : Math.min(88, at.top + 25); }
-      else { x = 25 + Math.random() * 50; y = mineEv ? 15 + Math.random() * 20 : 65 + Math.random() * 20; }
-      $('mx-ball').style.left = x + '%'; $('mx-ball').style.top = y + '%';
-      document.querySelectorAll('#vp .md.act').forEach((n) => n.classList.remove('act'));
-      if (e.playerId != null) document.querySelector(`#vp .md[data-pid="${e.playerId}"]`)?.classList.add('act');
-    }
+    motionEvent(e, myId);
     if (e.type === 'sub' && e.teamId === myId) { const s = M._board.slots.find((x) => x.playerid === e.outId); if (s) s.playerid = e.inId; }
     if (e.type === 'sub' && M._role?.has(e.outId)) M._role.set(e.inId, M._role.get(e.outId));
-    if ((e.type === 'sub' || e.type === 'red') && M._panel !== 'subs') drawPlayers();
+    if ((e.type === 'sub' || e.type === 'red') && M._panel !== 'subs') { drawPlayers(); placeAll(); }
   }
-  if (!evs.some((e) => e.teamId) && $('mx-ball') && M.minute % 2 === 0) {
-    const ph = (M.userSide === 'away' ? 100 - (M.possession?.home ?? 50) : (M.possession?.home ?? 50));
-    $('mx-ball').style.top = (50 + (Math.random() < ph / 100 ? -1 : 1) * (5 + Math.random() * 20)) + '%';
-    $('mx-ball').style.left = (20 + Math.random() * 60) + '%';
-  }
+  motionKickoff();
   $('mx-s').textContent = `${M.homeGoals ?? 0} - ${M.awayGoals ?? 0}`;
   $('mx-m').textContent = `${M.minute ?? 0}'`;
   const ph = Math.round(M.possession?.home ?? 50);
@@ -475,8 +573,8 @@ function step() {
   if (M._panel === 'stats') $('mp-stats').innerHTML = statsHTML();
 }
 const feedHTML = () => M._feed.slice(0, 80).map((x) => `<div class="ev ${x.cls}"><b>${x.min}'</b><span>${esc(x.text)}</span></div>`).join('') || '<div class="muted sm">Chưa có diễn biến.</div>';
-function run() { if (M._panel === 'subs') return; $('mx-play').textContent = '⏸'; clearInterval(timer); timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, 1000 / speed); }
-function pause() { clearInterval(timer); timer = null; if ($('mx-play')) $('mx-play').textContent = '▶'; }
+function run() { if (M._panel === 'subs') return; $('mx-play').textContent = '⏸'; clearInterval(timer); clearInterval(anim); timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, 1000 / speed); anim = setInterval(motionTick, 450 / speed); }
+function pause() { clearInterval(timer); clearInterval(anim); timer = null; anim = null; if ($('mx-play')) $('mx-play').textContent = '▶'; }
 function endMatch() {
   if (M._closed) return; M._closed = true;
   E.finishMatch(C, M); persist();
@@ -499,7 +597,7 @@ function renderSquad() {
   const seg = `<div class="seg" id="sq-seg"><button data-v="sheet" class="${squadView === 'sheet' ? 'on' : ''}">Đội hình</button><button data-v="hub" class="${squadView === 'hub' ? 'on' : ''}">Squad hub</button></div>`;
   if (squadView === 'sheet' && L) {
     $('p-squad').innerHTML = seg + `<div class="row sb"><span class="muted sm">Sơ đồ <b style="color:var(--tx)">${esc(L.formation || '')}</b></span><span class="muted sm">Dùng cho các trận đá trên điện thoại</span></div><div id="sq-board"></div>`;
-    board($('sq-board'), L, { onChange: persist });
+    board($('sq-board'), L, { onChange: lineupChanged });
   } else {
     const list = squad(S.userTeamId).map((p) => ({ ...p, st: statsOf(p.id) }));
     const key = { ovr: (p) => p.ovr, apps: (p) => p.st.apps, g: (p) => p.st.g, a: (p) => p.st.a, avg: (p) => p.st.avg ?? 0, fit: (p) => p.fit ?? 0 }[hubSort] || ((p) => p.ovr);
@@ -541,17 +639,59 @@ function renderComp() {
 }
 
 /* ---------- transfers ---------- */
-let tq = '';
+// Market like the earlier Career Deck: Wonderkids / POT 88+ / free agents / contracts ending, position, gender, sort, search
+const MK = { f: localStorage.getItem('cd_mkf') || 'wk', q: '', pos: 'ALL', gender: localStorage.getItem('cd_gender') || 'M', sort: 'pot', min: 0, limit: 50 };
+const isFreeAgentTeam = (tid) => { const t = S.teams.find((x) => x[0] === tid); return !tid || (t && (t[2] === 382 || /free agent/i.test(t[1] || ''))); };
+function marketList() {
+  const d = C.progress?.date || S.date; const year = Math.floor(d / 1e4); const endYear = year + ((Math.floor(d / 100) % 100) >= 7 ? 1 : 0);
+  const q = MK.q.trim().toLowerCase(); const out = [];
+  for (const row of P()) {
+    const p = pv(row);
+    if (p.teamId === S.userTeamId) continue;
+    if (MK.gender !== 'ALL' && (MK.gender === 'F') !== !!p.female) continue;
+    if (MK.pos !== 'ALL' && p.pg !== MK.pos) continue;
+    if (MK.min && p.ovr < MK.min) continue;
+    const fa = isFreeAgentTeam(p.teamId);
+    if (MK.f === 'wk' && !(p.age > 0 && p.age <= 21 && p.pot >= 85)) continue;
+    if (MK.f === 'pot' && p.pot < 88) continue;
+    if (MK.f === 'fa' && !fa) continue;
+    if (MK.f === 'exp' && !(p.con && p.con <= endYear && !fa)) continue;
+    if (q && !p.name.toLowerCase().includes(q) && !teamName(p.teamId).toLowerCase().includes(q)) continue;
+    out.push(p);
+  }
+  const by = { pot: (a, b) => b.pot - a.pot || b.ovr - a.ovr, ovr: (a, b) => b.ovr - a.ovr || b.pot - a.pot, age: (a, b) => (a.age < 0) - (b.age < 0) || a.age - b.age || b.pot - a.pot, val: (a, b) => E.playerValue(b) - E.playerValue(a) }[MK.sort];
+  return out.sort(by);
+}
+function renderMarketList() {
+  const list = marketList(); const shown = list.slice(0, MK.limit);
+  const d = C.progress?.date || S.date; const year = Math.floor(d / 1e4);
+  $('mk-list').innerHTML = shown.map((p) => `<div class="li" data-pid="${p.id}">${ringFace(p)}<div class="grow"><b>${esc(p.name)}</b><span class="muted sm meta1">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${esc(isFreeAgentTeam(p.teamId) ? 'Tự do' : teamName(p.teamId))}${p.con ? ` • HĐ ${p.con}${p.con <= year ? ' ⚠' : ''}` : ''}</span><span class="muted sm">${money(E.playerValue(p))}</span></div><div class="op"><span class="ovr">${p.ovr}</span><small>POT <b class="${p.pot >= 88 ? 'hi' : ''}">${p.pot}</b></small></div></div>`).join('')
+    + (list.length > shown.length ? `<button class="btn ghost" id="mk-more" style="width:100%;margin-top:8px">Xem thêm (${shown.length}/${list.length})</button>` : '')
+    || '<div class="muted sm" style="padding:10px">Không tìm thấy cầu thủ.</div>';
+  $('mk-count').textContent = `${list.length} cầu thủ`;
+}
 function renderTransfer() {
-  const q = tq.toLowerCase();
-  const pool = q.length >= 2 ? P().map(pv).filter((p) => p.teamId !== S.userTeamId && (p.name.toLowerCase().includes(q) || teamName(p.teamId).toLowerCase().includes(q))).sort((a, b) => b.ovr - a.ovr).slice(0, 60) : [];
   const hist = (C.progress?.transfers || []).slice().reverse();
+  const chip = (f, t) => `<button class="chip${MK.f === f ? ' on' : ''}" data-f="${f}">${t}</button>`;
+  const opt = (v, t, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`;
   $('p-transfer').innerHTML = `<div class="card"><div class="row sb"><b>Ngân sách</b><b style="color:var(--ac)">${money(C.progress?.budget)}</b></div><div class="muted sm">Ngân sách chỉ tính trên điện thoại; game giữ số tiền thật của bạn.</div></div>
-    <input id="tq" placeholder="Tìm cầu thủ hoặc CLB (ít nhất 2 chữ)…" value="${esc(tq)}">
-    <div class="card list">${pool.map((p) => `<div class="li" data-pid="${p.id}"><span class="pos">${esc(p.pos)}</span><div class="grow"><b>${esc(p.name)}</b><span class="muted sm">${esc(teamName(p.teamId))} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}</span></div><span class="ovr">${p.ovr}</span></div>`).join('') || '<div class="muted sm">Gõ tên để tìm cầu thủ.</div>'}</div>
+    <input id="mk-q" type="search" placeholder="Tìm cầu thủ hoặc CLB…" value="${esc(MK.q)}">
+    <div class="chips" id="mk-chips">${chip('wk', 'Wonderkids')}${chip('pot', 'POT 88+')}${chip('fa', 'Tự do')}${chip('exp', 'Hết HĐ mùa này')}${chip('all', 'Tất cả')}</div>
+    <div class="mkbar">
+      <select id="mk-pos">${opt('ALL', 'Mọi vị trí', MK.pos)}${opt('GK', 'Thủ môn', MK.pos)}${opt('DEF', 'Hậu vệ', MK.pos)}${opt('MID', 'Tiền vệ', MK.pos)}${opt('FWD', 'Tiền đạo', MK.pos)}</select>
+      <select id="mk-min">${opt('0', 'OVR bất kỳ', String(MK.min))}${[70, 75, 80, 85].map((v) => opt(String(v), 'OVR ' + v + '+', String(MK.min))).join('')}</select>
+      <select id="mk-sort">${opt('pot', 'Xếp theo POT', MK.sort)}${opt('ovr', 'Xếp theo OVR', MK.sort)}${opt('age', 'Trẻ nhất', MK.sort)}${opt('val', 'Giá trị cao', MK.sort)}</select>
+      <select id="mk-gender">${opt('M', 'Nam', MK.gender)}${opt('F', 'Nữ', MK.gender)}${opt('ALL', 'Nam + Nữ', MK.gender)}</select>
+    </div>
+    <div class="muted sm" id="mk-count"></div>
+    <div class="card list" id="mk-list"></div>
     <div class="card"><div class="h2">Giao dịch trên điện thoại</div><div class="list">${hist.map((t) => `<div class="li"><div class="grow"><b>${esc(nameOf(t.playerId))}</b><span class="muted sm">${esc(teamName(t.fromTeamId))} → ${esc(teamName(t.toTeamId))}${t.fee ? ' • ' + money(t.fee) : ''}</span></div></div>`).join('') || '<div class="muted sm">Chưa có.</div>'}</div></div>`;
-  const inp = $('tq'); inp.oninput = () => { tq = inp.value; clearTimeout(inp.t); inp.t = setTimeout(() => { renderTransfer(); const x = $('tq'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 300); };
-  $('p-transfer').querySelector('.card.list').onclick = (e) => { const li = e.target.closest('[data-pid]'); if (li) playerSheet(Number(li.dataset.pid)); };
+  renderMarketList();
+  // only the list is redrawn while typing / filtering (the search box keeps focus)
+  const inp = $('mk-q'); inp.oninput = () => { MK.q = inp.value; MK.limit = 50; clearTimeout(inp.t); inp.t = setTimeout(renderMarketList, 250); };
+  $('mk-chips').onclick = (e) => { const c = e.target.closest('[data-f]'); if (!c) return; MK.f = c.dataset.f; MK.limit = 50; localStorage.setItem('cd_mkf', MK.f); $('mk-chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); renderMarketList(); };
+  for (const [id, key, num] of [['mk-pos', 'pos'], ['mk-min', 'min', true], ['mk-sort', 'sort'], ['mk-gender', 'gender']]) $(id).onchange = () => { MK[key] = num ? Number($(id).value) : $(id).value; MK.limit = 50; if (key === 'gender') localStorage.setItem('cd_gender', MK.gender); renderMarketList(); };
+  $('mk-list').onclick = (e) => { if (e.target.closest('#mk-more')) { MK.limit += 50; renderMarketList(); return; } const li = e.target.closest('[data-pid]'); if (li) playerSheet(Number(li.dataset.pid)); };
 }
 function playerSheet(id) {
   const p = pv(playerRow(id)); const mine = p.teamId === S.userTeamId; const value = E.playerValue(p);
@@ -658,9 +798,11 @@ async function renderSync() {
     <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Chọn save trên PC</div>
       <div class="muted sm">Chọn save Career muốn chơi tiếp. PC (đang mở app Career Deck) sẽ gửi save đó lên trong khoảng 1 phút và từ đó luôn dùng bản mới nhất của save cùng tên.</div>
       <div class="list" id="sy-saves"><div class="muted sm">Đang tải danh sách…</div></div></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Ngôn ngữ / Language</div><div class="seg" id="sy-lang"><button data-l="vi" class="${lang() === 'vi' ? 'on' : ''}">Tiếng Việt</button><button data-l="en" class="${lang() === 'en' ? 'on' : ''}">English</button></div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">GitHub</div>
       <input id="sy-repo" value="${esc(repo())}"><input id="sy-tok" type="password" placeholder="github_pat_…" value="${esc(token())}"><button class="btn ghost" id="sy-save">Lưu</button>
       <a class="muted sm" href="./index.html">← Về trang Career Deck chính</a></div>`;
+  $('sy-lang').onclick = (e) => { const b = e.target.closest('[data-l]'); if (b && b.dataset.l !== lang()) setLang(b.dataset.l); };
   $('sy-send').onclick = sendJournal;
   $('sy-reload').onclick = () => { if (confirm('Tải lại từ PC sẽ bỏ tiến trình chưa gửi trên điện thoại. Tiếp tục?')) load(true); };
   $('sy-save').onclick = () => { localStorage.setItem('cd_gh_repo', $('sy-repo').value.trim() || DEFAULT_REPO); localStorage.setItem('cd_gh_token', $('sy-tok').value.trim()); toast('Đã lưu'); renderSync(); };
@@ -732,4 +874,5 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
 // app feel on iPhone: no double-tap / pinch zoom
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+initLang();
 load().catch((e) => { $('loading').textContent = 'Lỗi tải Career: ' + e.message; });
