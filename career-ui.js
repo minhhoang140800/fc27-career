@@ -157,27 +157,48 @@ function renderHome() {
 let M = null; let timer = null; let speed = Number(localStorage.getItem('cd_speed2') || 1);
 const SPEEDS = [1, 2, 4];
 if (!SPEEDS.includes(speed)) speed = 1;
-// Players on the pitch: home attacks to the right, away to the left; lines by position group
-const LINE_X = { GK: 5, DEF: 19, MID: 32, FWD: 44 };
+// Players on the pitch: home attacks to the right, away to the left. Spot = the player's role:
+// the user's XI uses the slots of the in-game line-up, CPU sides the player's main position.
+// [x towards the opponent goal, y across (0 = left wing of the attacking side)]
+const SPOT = { GK: [5, 50], SW: [14, 50], RWB: [27, 88], RB: [20, 84], RCB: [17, 63], CB: [17, 50], LCB: [17, 37], LB: [20, 16], LWB: [27, 12],
+  RDM: [29, 64], CDM: [29, 50], LDM: [29, 36], RM: [37, 86], RCM: [35, 68], CM: [35, 50], LCM: [35, 32], LM: [37, 14],
+  RAM: [41, 68], CAM: [41, 50], LAM: [41, 32], RF: [44, 64], CF: [44, 50], LF: [44, 36], RW: [45, 84], RS: [47, 62], ST: [47, 50], LS: [47, 38], LW: [45, 16] };
+const POS_CODE = ['GK', 'SW', 'RWB', 'RB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM', 'CDM', 'LDM', 'RM', 'RCM', 'CM', 'LCM', 'LM', 'RAM', 'CAM', 'LAM', 'RF', 'CF', 'LF', 'RW', 'RS', 'ST', 'LS', 'LW'];
 let PXY = new Map();
+function matchRoles() {
+  // once per match: role of every starter; a substitute takes over the role of the player he replaces
+  M._role = new Map();
+  for (const side of [M.home, M.away]) {
+    const used = new Map();
+    side.lineup.forEach((p, i) => {
+      let code = null;
+      if (side.user) { const slot = (S.lineup?.slots || []).find((s) => s.playerid === p.id); if (slot) code = POS_CODE[slot.posId]; }
+      if (!code) { const row = playerRow(p.id); code = row ? pv(row).pos : null; }
+      if (!SPOT[code]) code = { GK: 'GK', DEF: 'CB', MID: 'CM', FWD: 'ST' }[p.group] || 'CM';
+      let [x, y] = SPOT[code];
+      const n = used.get(code) || 0; used.set(code, n + 1);
+      if (n) y = Math.min(92, Math.max(8, y + (n % 2 ? 14 : -14) * Math.ceil(n / 2))); // two players with the same main position
+      M._role.set(p.id, { x, y, gk: code === 'GK' });
+    });
+  }
+}
 function drawPlayers() {
   const pitch = document.querySelector('#mx .pitch'); if (!pitch || !M) return;
+  if (!M._role) matchRoles();
   pitch.querySelectorAll('.mp').forEach((n) => n.remove());
   PXY = new Map();
   for (const [side, cls] of [[M.home, 'h'], [M.away, 'a']]) {
-    const byGroup = {};
-    for (const p of side.lineup) (byGroup[p.group] ||= []).push(p);
-    for (const [g, list] of Object.entries(byGroup)) {
-      list.forEach((p, i) => {
-        const x0 = LINE_X[g] ?? 32; const x = cls === 'h' ? x0 : 100 - x0;
-        const y = ((i + 1) / (list.length + 1)) * 100;
-        PXY.set(p.id, { x, y });
-        const short = String(p.name || '').split(/\s+/).slice(-1)[0];
-        pitch.insertAdjacentHTML('beforeend', `<div class="mp ${cls}${g === 'GK' ? ' gk' : ''}" data-pid="${p.id}" style="left:${x}%;top:${y}%"><i></i><span>${esc(short)}</span></div>`);
-      });
+    for (const p of side.lineup) {
+      const r = M._role.get(p.id) || { x: 32, y: 50, gk: p.group === 'GK' };
+      // home attacks right (y as is), away attacks left (mirror both axes so its right wing is on top)
+      const x = cls === 'h' ? r.x : 100 - r.x; const y = cls === 'h' ? r.y : 100 - r.y;
+      PXY.set(p.id, { x, y });
+      const short = String(p.name || '').split(/\s+/).slice(-1)[0];
+      pitch.insertAdjacentHTML('beforeend', `<div class="mp ${cls}${r.gk ? ' gk' : ''}" data-pid="${p.id}" style="left:${x}%;top:${y}%"><i></i><span>${esc(short)}</span></div>`);
     }
   }
 }
+function takeRole(outId, inId) { if (M._role?.has(outId)) M._role.set(inId, M._role.get(outId)); }
 function openMatch(fixtureIndex) {
   M = E.startMatch(C, fixtureIndex, { userTactic: 0 });
   const f = S.fixtures.find((x) => x[0] === fixtureIndex);
@@ -242,6 +263,7 @@ function step() {
       $('mx-ball').style.left = x + '%'; $('mx-ball').style.top = y + '%';
       document.querySelectorAll('#mx .mp.act').forEach((n) => n.classList.remove('act'));
       if (e.playerId != null) document.querySelector(`#mx .mp[data-pid="${e.playerId}"]`)?.classList.add('act');    }
+    if (e.type === 'sub') takeRole(e.outId, e.inId);
     if (e.type === 'sub' || e.type === 'red') drawPlayers();
   }
   if (!evs.some((e) => e.teamId) && $('mx-ball') && M.minute % 2 === 0) {
@@ -281,7 +303,7 @@ function openSubs() {
     <div class="h2">Dự bị</div><div class="list" id="sub-in">${bench.map((id) => `<div class="li" data-id="${id}"><div class="grow"><b>${esc(nameOf(id))}</b></div></div>`).join('')}</div>
     <button class="btn ghost" data-close>Đóng</button>`, () => run());
   $('sub-out').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li) return; out = Number(li.dataset.id); $('sub-out').querySelectorAll('.li').forEach((x) => x.style.background = ''); li.style.background = 'rgba(45,212,191,.15)'; };
-  $('sub-in').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li || !out) return; try { E.substitute(M, out, Number(li.dataset.id)); drawPlayers(); toast('Đã thay người'); closeSheet(); } catch (err) { toast(err.message); } };
+  $('sub-in').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li || !out) return; try { if (E.substitute(M, out, Number(li.dataset.id))) takeRole(out, Number(li.dataset.id)); drawPlayers(); toast('Đã thay người'); closeSheet(); } catch (err) { toast(err.message); } };
 }
 
 /* ---------- squad ---------- */
