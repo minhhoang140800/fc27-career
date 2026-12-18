@@ -356,7 +356,8 @@ export function stepMinute(match) {
   match.minute++;
   const list = [];
   const home = strength(match.home), away = strength(match.away);
-  const possession = clamp(50 + (home.midfield - away.midfield) * 0.8 + 3, 28, 72);
+  // stronger midfield keeps the ball more; each minute swings a bit (pressing spells, counter-attacks)
+  const possession = clamp(50 + (home.midfield - away.midfield) * 1.4 + 3 + (random(match) - 0.5) * 18, 22, 78);
   match.possession.home = Math.round((match.possession.home * (match.minute - 1) + possession) / match.minute * 100) / 100;
   match.possession.away = Math.round((100 - match.possession.home) * 100) / 100;
   shoot(match, match.home, match.away, home.attack, away.defense, 2.5, list);
