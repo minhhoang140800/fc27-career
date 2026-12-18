@@ -146,9 +146,24 @@ function renderHome() {
   html += '</div>';
   const recent = (C.progress?.recent || []).slice(-6).reverse();
   html += `<div class="card"><div class="h2">Kết quả gần đây trên điện thoại</div><div class="list">${recent.map((r) => `<div class="li"><div class="grow"><b>${esc(teamName(r.home))} ${r.homeGoals} - ${r.awayGoals} ${esc(teamName(r.away))}</b><span class="muted sm">${fmtDate(r.date)} • ${esc(compName(r.comp))}</span></div></div>`).join('') || '<div class="muted sm" style="padding:8px 0">Chưa đá trận nào trên điện thoại.</div>'}</div></div>`;
+  // form: last 5 results of the user's club (game + phone)
+  const res = (f) => C.progress?.results?.[f[0]] || (f[11] > 0 ? { homeGoals: f[9], awayGoals: f[10] } : null);
+  const played = S.fixtures.filter((f) => (f[7] === S.userTeamId || f[8] === S.userTeamId) && res(f)).sort((a, b) => a[3] - b[3] || a[4] - b[4]).slice(-5);
+  if (played.length) html += `<div class="card"><div class="h2">Phong độ</div><div class="form5">${played.map((f) => { const r = res(f); const me = f[7] === S.userTeamId ? r.homeGoals - r.awayGoals : r.awayGoals - r.homeGoals; const o = f[7] === S.userTeamId ? f[8] : f[7]; return `<div class="${me > 0 ? 'W' : me < 0 ? 'L' : 'D'}"><b>${me > 0 ? 'T' : me < 0 ? 'B' : 'H'}</b><span>${r.homeGoals}-${r.awayGoals}</span><small>${esc(teamName(o).slice(0, 10))}</small></div>`; }).join('')}</div></div>`;
+  const L = lineupOk();
+  if (L) html += `<button class="card hubxi" id="hub-xi" style="text-align:left;width:100%"><div class="row sb"><span class="h2">Đội hình chính • ${esc(L.formation || '')}</span><span class="muted sm">Sửa ›</span></div><div class="mpitch">${L.slots.map((x) => { const p = playerRow(x.playerid) ? pv(playerRow(x.playerid)) : null; return `<div class="mt" style="left:${(8 + (x.x ?? 0.5) * 84).toFixed(1)}%;top:${slotTop(x, 89, 68).toFixed(1)}%"><b>${p ? p.ovr : ''}</b><span>${esc(p ? shortName(p.name) : '—')}</span></div>`; }).join('')}</div></button>`;
+  const groups = userGroups();
+  const g = groups.find((x) => /LALIGA|Liga/i.test(compName(x))) || groups[0];
+  if (g != null) {
+    const rows = E.table(C, g); const me = rows.findIndex((r) => r[2] === S.userTeamId);
+    const from = Math.max(0, Math.min(me - 2, rows.length - 5));
+    html += `<button class="card" id="hub-table" style="text-align:left;width:100%;color:inherit"><div class="row sb"><span class="h2">${esc(compName(g))}</span><span class="muted sm">BXH ›</span></div><table style="margin-top:6px"><tbody>${rows.slice(from, from + 5).map((r, k) => `<tr class="${r[2] === S.userTeamId ? 'me' : ''}"><td style="width:26px">${from + k + 1}</td><td>${esc(teamName(r[2]))}</td><td class="num muted">${r[3] + r[4] + r[5]}</td><td class="num"><b>${r[8]}</b></td></tr>`).join('')}</tbody></table></button>`;
+  }
   const news = (C.progress?.news || []).slice(-8).reverse();
   if (news.length) html += `<div class="card"><div class="h2">Tin mới</div><div class="list">${news.map((n) => `<div class="li"><div class="grow"><b>${esc(n.title || n.text || '')}</b><span class="muted sm">${fmtDate(n.date)}</span></div></div>`).join('')}</div></div>`;
   $('p-home').innerHTML = html;
+  $('hub-xi')?.addEventListener('click', () => { squadView = 'sheet'; go('squad'); });
+  $('hub-table')?.addEventListener('click', () => { compTab = 'table'; go('comp'); });
   $('go-match')?.addEventListener('click', () => { const fx = E.advanceToNextMatch(C); persist(); if (fx) openMatch(fx[0] ?? fx.index ?? fx); });
   $('go-day')?.addEventListener('click', () => { const r = E.advanceDay(C); persist(); toast(`Ngày ${fmtDate(r.date)} • ${r.simulated} trận khác đã xong${r.userMatchToday ? ' • Hôm nay có trận của bạn' : ''}`); renderAll(); });
   $('go-quick')?.addEventListener('click', () => { const fx = E.advanceToNextMatch(C); if (fx) { E.quickSim(C, fx[0] ?? fx.index ?? fx); persist(); toast('Đã sim xong trận.'); renderAll(); } });
@@ -310,12 +325,71 @@ function openSubs() {
 }
 
 /* ---------- squad ---------- */
+// Team sheet: the user's XI on a pitch + bench + reserves. Tap one player, then another (pitch, bench or reserve) to swap.
+// Only changes the line-up used by matches on the phone (not written into the game save).
+let squadView = localStorage.getItem('cd_sqview') || 'sheet';
+let pick = null; // { kind: 'slot'|'sub'|'res', i }
+function lineupOk() {
+  const L = C.lineup; if (!L?.slots?.length) return null;
+  const mine = new Set(squad(S.userTeamId).map((p) => p.id));
+  if (L.slots.some((x) => x.playerid && !mine.has(x.playerid)) || (L.subs || []).some((id) => !mine.has(id))) { try { E.refreshLineup?.(C); } catch {} }
+  const used = new Set([...L.slots.map((x) => x.playerid), ...(L.subs || [])]);
+  L.reserves = [...mine].filter((id) => !used.has(id));
+  return L;
+}
+function idAt(L, k) { return k.kind === 'slot' ? L.slots[k.i].playerid : k.kind === 'sub' ? L.subs[k.i] : L.reserves[k.i]; }
+function setAt(L, k, id) { if (k.kind === 'slot') L.slots[k.i].playerid = id; else if (k.kind === 'sub') L.subs[k.i] = id; else L.reserves[k.i] = id; }
+const shortName = (n) => { const w = String(n || '').split(' '); const last = w[w.length - 1]; return String(n).length <= 12 || last.length <= 3 ? String(n) : last; };
+const slotTop = (x, top, span) => (x.posId === 0 ? top : top - 12 - Math.max(0, ((x.y ?? 0.5) - 0.12) / 0.76) * span);
+function tok(id, posCode, sel) {
+  const p = playerRow(id) ? pv(playerRow(id)) : null;
+  const fitC = p?.fit == null ? 'var(--ok)' : p.fit >= 75 ? 'var(--ok)' : p.fit >= 50 ? 'var(--warn)' : 'var(--bad)';
+  return `<div class="sface${sel ? ' sel' : ''}" style="border-color:${fitC}">${p ? face(p) : ''}<em>${p ? p.ovr : ''}</em></div><span class="snm">${esc(p ? shortName(p.name) : '—')}</span><span class="sps">${esc(posCode)}${p?.inj ? ' ✚' : ''}</span>`;
+}
 function renderSquad() {
   const list = squad(S.userTeamId);
-  $('p-squad').innerHTML = `<div class="card"><div class="row sb"><b>${esc(S.userTeamName)}</b><span class="muted sm">${list.length} cầu thủ • đội hình ${esc(S.lineup?.formation || '')}</span></div>
-    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm meta1">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}${p.fit != null ? ' • ⚡' + p.fit : ''}</span>${fitBar(p)}</div>${mood(p)}<span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>
-    <div class="muted sm">Sắp xếp đội hình chi tiết ở trang Đội hình của Career Deck (trang chính).</div>`;
-  $('p-squad').onclick = (e) => { const li = e.target.closest('[data-pid]'); if (li) playerSheet(Number(li.dataset.pid)); };
+  const L = lineupOk();
+  const seg = `<div class="seg" id="sq-seg"><button data-v="sheet" class="${squadView === 'sheet' ? 'on' : ''}">Đội hình</button><button data-v="hub" class="${squadView === 'hub' ? 'on' : ''}">Squad hub</button></div>`;
+  let body = '';
+  if (squadView === 'sheet' && L) {
+    const isSel = (kind, i) => pick && pick.kind === kind && pick.i === i;
+    const slots = L.slots.map((x, i) => `<button class="stok" data-k="slot" data-i="${i}" style="left:${(8 + (x.x ?? 0.5) * 84).toFixed(1)}%;top:${slotTop(x, 92, 70).toFixed(1)}%">${tok(x.playerid, POS_CODE[x.posId] || '', isSel('slot', i))}</button>`).join('');
+    const row = (kind, ids, title) => `<div class="card"><div class="row sb"><b>${title}</b><span class="muted sm">${ids.length}</span></div><div class="list">${ids.map((id, i) => { const p = pv(playerRow(id) || [id, '#' + id]); return `<div class="li srow${isSel(kind, i) ? ' sel' : ''}" data-k="${kind}" data-i="${i}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm meta1">${esc(p.pos || '')}${p.fit != null ? ' • ⚡' + p.fit : ''}</span></div>${mood(p)}<span class="ovr">${p.ovr ?? ''}</span></div>`; }).join('') || '<div class="muted sm" style="padding:8px 0">Trống.</div>'}</div></div>`;
+    const avg = Math.round(L.slots.reduce((a, x) => a + (pv(playerRow(x.playerid) || [0, '', 0, '', '', 0, 0]).ovr || 0), 0) / 11);
+    body = `<div class="row sb"><span class="muted sm">Sơ đồ <b style="color:var(--tx)">${esc(L.formation || '')}</b> • OVR TB <b style="color:var(--tx)">${avg}</b></span><button class="btn ghost" id="sq-auto" style="min-height:34px;font-size:12.5px">Tự xếp mạnh nhất</button></div>
+      <div class="spitch" id="sq-pitch"><i class="ln" style="inset:4% 6%"></i><i class="ln" style="left:6%;right:6%;top:50%;height:0;border-width:1px 0 0"></i><i class="ln" style="left:50%;top:50%;width:22%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)"></i><i class="ln" style="left:30%;right:30%;top:4%;height:12%;border-top:0"></i><i class="ln" style="left:30%;right:30%;bottom:4%;height:12%;border-bottom:0"></i>${slots}</div>
+      <div class="muted sm">${pick ? 'Chọn người muốn đổi chỗ (trên sân, dự bị hoặc dự trữ). Chạm lại để bỏ chọn.' : 'Chạm 1 cầu thủ rồi chạm người muốn đổi. Đội hình này dùng cho các trận đá trên điện thoại.'}</div>
+      ${row('sub', L.subs || [], 'Dự bị')}${row('res', L.reserves || [], 'Dự trữ')}`;
+  } else {
+    body = `<div class="card"><div class="row sb"><b>${esc(S.userTeamName)}</b><span class="muted sm">${list.length} cầu thủ • đội hình ${esc(L?.formation || '')}</span></div>
+    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm meta1">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}${p.fit != null ? ' • ⚡' + p.fit : ''}</span>${fitBar(p)}</div>${mood(p)}<span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>`;
+  }
+  $('p-squad').innerHTML = seg + body;
+  $('sq-seg').onclick = (e) => { const b = e.target.closest('button'); if (b) { squadView = b.dataset.v; localStorage.setItem('cd_sqview', squadView); pick = null; renderSquad(); } };
+  $('sq-auto')?.addEventListener('click', () => { autoPick(L); pick = null; persist(); toast('Đã xếp đội hình mạnh nhất'); renderSquad(); });
+  $('p-squad').onclick = (e) => {
+    if (e.target.closest('#sq-seg,#sq-auto')) return;
+    const li = e.target.closest('[data-pid]'); if (li) { playerSheet(Number(li.dataset.pid)); return; }
+    const t = e.target.closest('[data-k]'); if (!t || !L) return;
+    const k = { kind: t.dataset.k, i: Number(t.dataset.i) };
+    if (!pick) { pick = k; renderSquad(); return; }
+    if (pick.kind === k.kind && pick.i === k.i) { pick = null; renderSquad(); return; }
+    const a = idAt(L, pick), b = idAt(L, k);
+    setAt(L, pick, b); setAt(L, k, a);
+    L.subs = L.subs.filter((x) => x != null); L.reserves = L.reserves.filter((x) => x != null);
+    pick = null; persist(); renderSquad();
+  };
+}
+// strongest available XI for the current formation (keeps the formation's positions)
+function autoPick(L) {
+  const grp = (posId) => posId === 0 ? 'GK' : posId <= 8 ? 'DEF' : posId <= 22 ? 'MID' : 'FWD';
+  const pool = squad(S.userTeamId).filter((p) => !p.inj).sort((a, b) => (b.ovr * (b.fit ?? 100)) - (a.ovr * (a.fit ?? 100)));
+  const used = new Set();
+  const exact = (code) => pool.find((p) => !used.has(p.id) && p.pos === code);
+  for (const x of L.slots) { const p = exact(POS_CODE[x.posId]) || pool.find((p) => !used.has(p.id) && p.pg === grp(x.posId)) || pool.find((p) => !used.has(p.id)); x.playerid = p ? p.id : null; if (p) used.add(p.id); }
+  const n = Math.max(7, L.subs?.length || 7);
+  L.subs = pool.filter((p) => !used.has(p.id)).slice(0, n).map((p) => p.id); L.subs.forEach((id) => used.add(id));
+  L.reserves = squad(S.userTeamId).map((p) => p.id).filter((id) => !used.has(id));
 }
 
 /* ---------- competitions ---------- */
