@@ -297,6 +297,11 @@ tr.me td{background:rgba(45,212,191,.12);font-weight:800}
 
     <!-- SETTINGS -->
     <section class="page" id="p-settings">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="h2">Save Career đang chơi</div>
+        <div class="muted sm">Chạm save muốn chơi trên điện thoại. PC gửi save đó lên trong khoảng 1 phút.</div>
+        <div class="list" id="save-list"><div class="muted sm">Đang tải…</div></div>
+      </div>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="h2">Gửi lệnh về game (GitHub)</div>
         <input type="text" id="gh-repo" placeholder="owner/repo" autocomplete="off" />
@@ -950,7 +955,39 @@ function renderMarket() {
 
 /* ---------- settings ---------- */
 const CMD_LABEL = { EXTEND_CONTRACT: 'Gia hạn HĐ', RECALL_LOAN: 'Gọi về', TRANSFER: 'Chiêu mộ', SET_LINEUP: 'Lưu đội hình', DISCOVER_STATUS: 'Dò thể lực/tinh thần' };
+// Save picker: list published by the PC (data/career-saves.json); picking writes data/career-request.json
+async function ghJson(path) {
+  const tok = localStorage.getItem('cd_gh_token'); const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  if (tok) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=main`, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); return { sha: j.sha, json: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), (c) => c.charCodeAt(0)))) }; }
+    } catch {}
+  }
+  try { const r = await fetch('./' + path + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return { json: await r.json() }; } catch {}
+  return null;
+}
+async function renderSaveList() {
+  const box = $('save-list');
+  const [list, state] = await Promise.all([ghJson('data/career-saves.json'), ghJson('data/career-state.json')]);
+  const cur = state?.json?.save?.file;
+  const saves = list?.json?.saves || [];
+  const fmt = (d) => { const s = String(d || ''); return s.length === 8 ? `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}` : ''; };
+  box.innerHTML = saves.length ? saves.map((s) => `<div class="li" data-file="${esc(s.file)}" data-name="${esc(s.name)}" style="${s.file === cur ? 'background:rgba(45,212,191,.12);border-radius:10px' : ''}"><div class="grow"><b>${esc(s.name)}${s.file === cur ? ' ✓ đang chơi' : ''}</b><span>${s.date ? 'Trong game ' + fmt(s.date) + ' • ' : ''}lưu ${new Date(s.savedAt).toLocaleString('vi-VN')}</span></div></div>`).join('') : '<div class="muted sm">Chưa có danh sách. Mở app Career Deck trên PC.</div>';
+  box.onclick = async (e) => {
+    const li = e.target.closest('[data-file]'); if (!li || li.dataset.file === cur) return;
+    const tok = localStorage.getItem('cd_gh_token'); const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+    if (!tok) { toast('Nhập GitHub Token ở dưới trước.'); return; }
+    const old = await ghJson('data/career-request.json');
+    const req = { id: Date.now().toString(36), file: li.dataset.file, name: li.dataset.name, at: new Date().toISOString() };
+    const bytes = new TextEncoder().encode(JSON.stringify(req));
+    const r = await fetch(`https://api.github.com/repos/${repo}/contents/data/career-request.json`, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'pick save', content: btoa(String.fromCharCode(...bytes)), branch: 'main', ...(old?.sha ? { sha: old.sha } : {}) }) });
+    toast(r.ok ? `Đã chọn "${req.name}". PC gửi lên trong khoảng 1 phút.` : 'Lỗi: HTTP ' + r.status);
+    if (r.ok) setTimeout(renderSaveList, 70000);
+  };
+}
 function renderSettings() {
+  renderSaveList();
   $('gh-repo').value = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
   $('gh-tok').value = localStorage.getItem('cd_gh_token') || '';
   const q = getQueue();
