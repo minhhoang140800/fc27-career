@@ -1042,6 +1042,11 @@ async function applyPhoneProgress(D) {
   if (!saved) return null;
   const E = await import('./career-engine.js');
   const C = E.loadCareer(JSON.parse(saved));
+  // line-up edited on the phone (Career > Đội bóng or before a match) = this page's Team sheet too
+  const PC = ['GK', 'SW', 'RWB', 'RB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM', 'CDM', 'LDM', 'RM', 'RCM', 'CM', 'LCM', 'LM', 'RAM', 'CAM', 'LAM', 'RF', 'CF', 'LF', 'RW', 'RS', 'ST', 'LS', 'LW'];
+  if (C.userTeamId === D.user && C.lineupEdited && C.lineup?.slots?.length === 11 && C.lineup.slots.every((x) => x.playerid)) {
+    D.lineup = { ...(D.lineup || {}), source: 'phone', formation: C.lineup.formation || D.lineup?.formation, slots: C.lineup.slots.map((x) => ({ playerid: x.playerid, pos: PC[x.posId] || '', x: x.x, y: x.y })), subs: (C.lineup.subs || []).slice() };
+  }
   const pDate = C.progress?.date;
   const ymd = (t) => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
   const results = C.progress.results || {};
