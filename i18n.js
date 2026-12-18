@@ -247,12 +247,13 @@ const PHRASES = [
 ];
 // patterns with numbers (applied after the phrases)
 const PATTERNS = [
+  [/Qua 1 ngày/g, 'Next day'],
   [/Còn (\d+) ngày/g, 'In $1 days'], [/Hạng (\d+)\/(\d+)/g, 'Rank $1/$2'], [/(\d+) tuổi/g, 'age $1'], [/\bVòng (\d+)/g, 'Round $1'],
   [/(\d+) t\b/g, '$1 y'], [/Thay người (\d)\/5/g, 'Subs $1/5'], [/(\d+) cầu thủ/g, '$1 players'], [/(\d+) điểm/g, '$1 pts'],
   [/Giải #/g, 'Competition #'], [/HĐ (\d{4})/g, 'Contract $1'], [/• HĐ/g, '• Contract'], [/Đã chọn (.+?) — /g, 'Selected $1 — '], [/(\d+) ngày/g, '$1 days'],
 ];
 // whole-text matches only (short words that could also be part of a name)
-const EXACT = { 'Đ': 'Pts', 'HS': 'GD', 'Tr': 'Apps', 'BT': 'G', 'KT': 'A', 'ĐTB': 'Avg', 'Nam': 'Men', 'Nữ': 'Women', 'CLB': 'Club' };
+const EXACT = { 'Đ': 'Pts', 'HS': 'GD', 'Tr': 'Apps', 'BT': 'G', 'KT': 'A', 'ĐTB': 'Avg', 'Nam': 'Men', 'Nữ': 'Women', 'CLB': 'Club', 'T': 'W', 'H': 'D', 'B': 'L' };
 const VI = /[ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂẠ-ỹư]/;
 const SORTED = PHRASES.slice().sort((a, b) => b[0].length - a[0].length);
 export function tr(text) {
