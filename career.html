@@ -159,12 +159,12 @@ b.hi{color:#a3e635}b.lo{color:#f87171}
 .mpanel{display:none;height:100%}.mpanel.on{display:block}
 #mp-pitch.on{display:flex;justify-content:center}
 .vpitch{position:relative;height:100%;max-width:100%;aspect-ratio:68/100;border-radius:14px;overflow:hidden;background:repeating-linear-gradient(180deg,#1c5c3d 0 10%,#1a5537 10% 20%);border:1px solid rgba(255,255,255,.18)}
-.md{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;z-index:2;transition:left .8s ease,top .8s ease}
+.md{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;z-index:2;transition:left .6s linear,top .6s linear}
 .md b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:900;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .md.u b{background:#a3e635;color:#132006}.md.o b{background:#3b82f6;color:#fff}.md.u.gk b{background:#c084fc;color:#1e0b33}.md.o.gk b{background:#facc15;color:#2a1d00}
-.md span{display:none;font-size:10px;font-weight:800;background:rgba(6,10,16,.85);padding:0 5px;border-radius:5px;margin-top:2px;white-space:nowrap}
-.md.act b{outline:3px solid #fff;transform:scale(1.2)}.md.act span{display:block}
-.vpitch .ball{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%);transition:left .6s ease,top .6s ease;left:50%;top:50%;z-index:3}
+.md>span{display:none;font-size:10px;font-weight:800;background:rgba(6,10,16,.85);padding:0 5px;border-radius:5px;margin-top:2px;white-space:nowrap}
+.md.act>b{outline:3px solid #fff;transform:scale(1.15)}.md.act>span{display:block}
+.vpitch .ball{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%);transition:left .5s linear,top .5s linear;left:50%;top:50%;z-index:3}
 .mtabs{display:flex;background:#0d141f;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 .mtabs button{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--mt)}.mtabs button i{font-style:normal;font-size:17px}.mtabs button.on{color:#a3e635}.mtabs small{font-size:10px}
 .subhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.subhead .btn{min-height:38px}
@@ -190,6 +190,17 @@ b.hi{color:#a3e635}b.lo{color:#f87171}
 .bub.me{margin-left:auto;background:#2dd4bf;color:#04221d;border-bottom-right-radius:6px}
 .bub.opt{margin-left:auto;background:transparent;border:1px dashed rgba(148,163,184,.35);color:var(--mt);font-size:14px}
 html.ios-sa .reader{bottom:auto;height:var(--app-h,100%);padding-top:calc(env(safe-area-inset-top) + 26px)}
+
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto}#mk-chips .chip{min-height:36px;padding:0 14px;font-size:13px;color:var(--mt);cursor:pointer}#mk-chips .chip.on{background:rgba(45,212,191,.16);border-color:var(--ac);color:var(--ac)}
+.mkbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mkbar select{min-height:40px;font-size:14px}
+.li .op{display:flex;flex-direction:column;align-items:center;gap:2px}.li .op small{font-size:10.5px;color:var(--mt)}
+#mk-list .li .pf{width:42px;height:42px}
+.dotv{position:absolute;right:8px;bottom:8px;z-index:5;min-width:58px;height:32px;padding:0 9px;border-radius:16px;background:rgba(6,10,16,.85);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:11.5px;font-weight:800}
+.md b.fc{width:30px;height:30px;padding:0;overflow:hidden;border:2.5px solid #a3e635;background:#0c1420}.md.o b.fc{border-color:#3b82f6}.md.gk.u b.fc{border-color:#c084fc}.md.gk.o b.fc{border-color:#facc15}
+.md b.fc .face{width:100%;height:100%;border-radius:50%;font-size:9px}
+.md em{position:absolute;top:-6px;right:-8px;font-style:normal;font-size:9.5px;font-weight:900;background:#0b111b;color:#fff;border-radius:6px;padding:0 3px;line-height:14px}
+.md{transition-property:left,top;transition-timing-function:linear}
 /* home-screen app (see script in <head>) */
 html.ios-sa .app{bottom:auto;height:var(--app-h,100%);padding-top:0}
 html.ios-sa .top{padding-top:calc(env(safe-area-inset-top) + 26px)}
