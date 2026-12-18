@@ -331,14 +331,60 @@ async function renderSync() {
       <div class="muted sm">PC (đang mở app Career Deck) sẽ ghi thành <b>save mới</b> khi FC 27 tắt; save cũ được giữ nguyên. Sau đó vào game Load Career bản mới nhất.</div>
       <div id="sy-status" class="muted sm">Đang xem trạng thái…</div>
       <button class="btn ghost" id="sy-reload">Tải lại Career mới nhất từ PC</button></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Chọn save trên PC</div>
+      <div class="muted sm">Chọn save Career muốn chơi tiếp. PC (đang mở app Career Deck) sẽ gửi save đó lên trong khoảng 1 phút và từ đó luôn dùng bản mới nhất của save cùng tên.</div>
+      <div class="list" id="sy-saves"><div class="muted sm">Đang tải danh sách…</div></div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">GitHub</div>
       <input id="sy-repo" value="${esc(repo())}"><input id="sy-tok" type="password" placeholder="github_pat_…" value="${esc(token())}"><button class="btn ghost" id="sy-save">Lưu</button>
       <a class="muted sm" href="./index.html">← Về trang Career Deck chính</a></div>`;
   $('sy-send').onclick = sendJournal;
   $('sy-reload').onclick = () => { if (confirm('Tải lại từ PC sẽ bỏ tiến trình chưa gửi trên điện thoại. Tiếp tục?')) load(true); };
   $('sy-save').onclick = () => { localStorage.setItem('cd_gh_repo', $('sy-repo').value.trim() || DEFAULT_REPO); localStorage.setItem('cd_gh_token', $('sy-tok').value.trim()); toast('Đã lưu'); renderSync(); };
+  renderSaves();
   const st = await readStatus();
   if ($('sy-status')) $('sy-status').innerHTML = !st ? 'PC chưa báo trạng thái.' : st.state === 'applied' ? `✅ PC đã ghi save mới <b>${esc(st.newSave)}</b> (ngày ${fmtDate(st.date)}) lúc ${new Date(st.at).toLocaleString('vi-VN')}.` : st.state === 'waiting_game_closed' ? '⏳ PC đã nhận, đang chờ bạn tắt FC 27 để ghi save.' : `❌ PC báo lỗi: ${esc(st.error || '')}`;
+}
+
+async function readRepoJson(path) {
+  // fresh copy through the API when a token is set, otherwise the (slower to update) Pages copy
+  if (token()) {
+    try { const r = await gh(path + '?ref=main'); if (r.ok) { const j = await r.json(); return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), (c) => c.charCodeAt(0)))); } } catch {}
+  }
+  try { const r = await fetch('./' + path + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch {}
+  return null;
+}
+async function renderSaves() {
+  const box = $('sy-saves'); if (!box) return;
+  const data = await readRepoJson('data/career-saves.json');
+  if (!$('sy-saves')) return;
+  if (!data?.saves?.length) { box.innerHTML = '<div class="muted sm">Chưa có danh sách save. Mở app Career Deck trên PC (bản 3.2.1 trở lên).</div>'; return; }
+  box.innerHTML = data.saves.map((s) => {
+    const cur = s.file === S.save?.file;
+    return `<div class="li" data-file="${esc(s.file)}" data-name="${esc(s.name)}" style="${cur ? 'background:rgba(45,212,191,.12);border-radius:10px' : ''}"><div class="grow"><b>${esc(s.name || s.file)}${cur ? ' • đang chơi' : ''}</b><span class="muted sm">${s.date ? 'Ngày trong game ' + fmtDate(s.date) + ' • ' : ''}lưu lúc ${new Date(s.savedAt).toLocaleString('vi-VN')}</span></div></div>`;
+  }).join('');
+  box.onclick = async (e) => {
+    const li = e.target.closest('[data-file]'); if (!li) return;
+    if (li.dataset.file === S.save?.file) { toast('Đang chơi save này rồi.'); return; }
+    if (!token()) { toast('Nhập GitHub Token ở dưới trước.'); return; }
+    const j = E.buildJournal(C);
+    if ((j.results.length || j.transfers.length) && C.lastJournalId !== j.id && !confirm('Tiến trình trên điện thoại chưa gửi về PC sẽ bị bỏ khi đổi save. Tiếp tục?')) return;
+    const req = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), file: li.dataset.file, name: li.dataset.name, at: new Date().toISOString() };
+    const cur = await gh('data/career-request.json?ref=main');
+    const sha = cur.ok ? (await cur.json()).sha : undefined;
+    const put = await gh('data/career-request.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Career: phone picks ' + req.file, content: b64(JSON.stringify(req)), branch: 'main', ...(sha ? { sha } : {}) }) });
+    if (!put.ok) { toast('Gửi yêu cầu lỗi: HTTP ' + put.status); return; }
+    toast(`Đã chọn "${req.name}". Chờ PC gửi save lên (khoảng 1 phút)…`);
+    waitForSave(req.file, 0);
+  };
+}
+// poll the career state until the PC has sent the picked save, then switch to it
+async function waitForSave(file, tries) {
+  if (tries > 16) { toast('PC chưa gửi save. Kiểm tra app Career Deck trên PC đang mở.'); return; }
+  const st = await readRepoJson('data/career-state.json');
+  if (st?.save?.file === file || (st?.save && st.save.file !== S.save?.file)) {
+    S = st; C = E.createCareer(st); persist(); toast(`Đã chuyển sang save "${st.save.name}" (${fmtDate(st.date)}).`); go('home'); return;
+  }
+  setTimeout(() => waitForSave(file, tries + 1), 15000);
 }
 
 /* ---------- shell ---------- */
