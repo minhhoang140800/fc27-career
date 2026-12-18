@@ -162,7 +162,7 @@ if (!SPEEDS.includes(speed)) speed = 1;
 // [x towards the opponent goal, y across (0 = left wing of the attacking side)]
 const SPOT = { GK: [5, 50], SW: [14, 50], RWB: [27, 88], RB: [20, 84], RCB: [17, 63], CB: [17, 50], LCB: [17, 37], LB: [20, 16], LWB: [27, 12],
   RDM: [29, 64], CDM: [29, 50], LDM: [29, 36], RM: [37, 86], RCM: [35, 68], CM: [35, 50], LCM: [35, 32], LM: [37, 14],
-  RAM: [41, 68], CAM: [41, 50], LAM: [41, 32], RF: [44, 64], CF: [44, 50], LF: [44, 36], RW: [45, 84], RS: [47, 62], ST: [47, 50], LS: [47, 38], LW: [45, 16] };
+  RAM: [38, 70], CAM: [38, 50], LAM: [38, 30], RF: [43, 66], CF: [43, 50], LF: [43, 34], RW: [44, 86], RS: [47, 62], ST: [47, 42], LS: [47, 36], LW: [44, 14] };
 const POS_CODE = ['GK', 'SW', 'RWB', 'RB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM', 'CDM', 'LDM', 'RM', 'RCM', 'CM', 'LCM', 'LM', 'RAM', 'CAM', 'LAM', 'RF', 'CF', 'LF', 'RW', 'RS', 'ST', 'LS', 'LW'];
 let PXY = new Map();
 function matchRoles() {
