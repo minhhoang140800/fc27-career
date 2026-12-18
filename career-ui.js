@@ -38,6 +38,7 @@ let LIVE = null; // live game data (career-data.json): real date in the running 
 const WRITEBACK_ON = false; // PC side keeps writing phone progress into saves OFF until date + stats are verified
 const dmyToYmd = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? Number(m[3] + m[2] + m[1]) : null; };
 let C = null; // engine career (phone progress)
+let returnHome = false; // opened from the main page's next-match card
 let page = 'home';
 const P = () => C.players || S.players; // engine keeps its own copy (team changes)
 const playerRow = (id) => { const list = P(); return list.find ? list.find((p) => (Array.isArray(p) ? p[0] : p.id) === id) : null; };
@@ -98,8 +99,10 @@ async function load(forceRemote = false) {
   const act = new URLSearchParams(location.search).get('act');
   history.replaceState(null, '', location.pathname);
   go('home');
+  // opened from the main page: go back there afterwards (it shows the phone progress too)
+  if (act) returnHome = true;
   if (act === 'match') { const fx = E.advanceToNextMatch(C); persist(); if (fx) openMatch(fx[0]); }
-  if (act === 'day') document.getElementById('go-day')?.click();
+  if (act === 'day') { document.getElementById('go-day')?.click(); setTimeout(() => { location.href = './'; }, 1500); }
 }
 
 /* ---------- header ---------- */
@@ -150,8 +153,31 @@ function renderHome() {
 }
 
 /* ---------- live match ---------- */
-let M = null; let timer = null; let speed = Number(localStorage.getItem('cd_speed') || 2);
-const SPEEDS = [1, 2, 4, 8];
+// 1x = 1 match minute per second (90 s per match)
+let M = null; let timer = null; let speed = Number(localStorage.getItem('cd_speed2') || 1);
+const SPEEDS = [1, 2, 4];
+if (!SPEEDS.includes(speed)) speed = 1;
+// Players on the pitch: home attacks to the right, away to the left; lines by position group
+const LINE_X = { GK: 5, DEF: 19, MID: 32, FWD: 44 };
+let PXY = new Map();
+function drawPlayers() {
+  const pitch = document.querySelector('#mx .pitch'); if (!pitch || !M) return;
+  pitch.querySelectorAll('.mp').forEach((n) => n.remove());
+  PXY = new Map();
+  for (const [side, cls] of [[M.home, 'h'], [M.away, 'a']]) {
+    const byGroup = {};
+    for (const p of side.lineup) (byGroup[p.group] ||= []).push(p);
+    for (const [g, list] of Object.entries(byGroup)) {
+      list.forEach((p, i) => {
+        const x0 = LINE_X[g] ?? 32; const x = cls === 'h' ? x0 : 100 - x0;
+        const y = ((i + 1) / (list.length + 1)) * 100;
+        PXY.set(p.id, { x, y });
+        const short = String(p.name || '').split(/\s+/).slice(-1)[0];
+        pitch.insertAdjacentHTML('beforeend', `<div class="mp ${cls}${g === 'GK' ? ' gk' : ''}" data-pid="${p.id}" style="left:${x}%;top:${y}%"><i></i><span>${esc(short)}</span></div>`);
+      });
+    }
+  }
+}
 function openMatch(fixtureIndex) {
   M = E.startMatch(C, fixtureIndex, { userTactic: 0 });
   const f = S.fixtures.find((x) => x[0] === fixtureIndex);
@@ -171,8 +197,9 @@ function openMatch(fixtureIndex) {
       <button class="btn" id="mx-end">Kết thúc</button>
     </div>`;
   $('mx').classList.add('on');
+  drawPlayers();
   $('mx-play').onclick = () => { if (timer) pause(); else run(); };
-  $('mx-speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; localStorage.setItem('cd_speed', speed); $('mx-speed').textContent = speed + 'x'; if (timer) { pause(); run(); } };
+  $('mx-speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; localStorage.setItem('cd_speed2', speed); $('mx-speed').textContent = speed + 'x'; if (timer) { pause(); run(); } };
   $('mx-tac').onchange = () => E.setTactic(M, Number($('mx-tac').value));
   $('mx-sub').onclick = () => { pause(); openSubs(); };
   $('mx-end').onclick = () => { pause(); while (!M.finished && !M.done) step(); endMatch(); };
@@ -203,7 +230,25 @@ function step() {
   for (const e of evs) {
     const txt = evText(e);
     if (txt) M._feed.unshift({ min: e.minute ?? M.minute, cls: e.type === 'goal' ? 'goal' : '', text: txt });
-    if (e.teamId && $('mx-ball')) { const home = e.teamId === f[7]; const x = e.type === 'goal' ? (home ? 96 : 4) : (home ? 70 + Math.random() * 20 : 10 + Math.random() * 20); $('mx-ball').style.left = x + '%'; $('mx-ball').style.top = (25 + Math.random() * 50) + '%'; }
+    if (e.teamId && $('mx-ball')) {
+      const home = e.teamId === f[7];
+      const at = e.playerId != null ? PXY.get(e.playerId) : null;
+      // the player involved steps forward with the ball; a goal ends in the net
+      let x, y;
+      if (e.type === 'goal') { x = home ? 97 : 3; y = 45 + Math.random() * 10; }
+      else if (e.type === 'save' && at) { x = at.x + (at.x < 50 ? 3 : -3); y = at.y; }
+      else if (at) { x = home ? Math.min(85, at.x + 30) : Math.max(15, at.x - 30); y = at.y; }
+      else { x = home ? 70 + Math.random() * 20 : 10 + Math.random() * 20; y = 25 + Math.random() * 50; }
+      $('mx-ball').style.left = x + '%'; $('mx-ball').style.top = y + '%';
+      document.querySelectorAll('#mx .mp.act').forEach((n) => n.classList.remove('act'));
+      if (e.playerId != null) document.querySelector(`#mx .mp[data-pid="${e.playerId}"]`)?.classList.add('act');    }
+    if (e.type === 'sub' || e.type === 'red') drawPlayers();
+  }
+  if (!evs.some((e) => e.teamId) && $('mx-ball') && M.minute % 2 === 0) {
+    // quiet minutes: the ball moves around midfield, towards the side that has more of it
+    const ph = M.possession?.home ?? 50;
+    const x = 50 + (Math.random() < ph / 100 ? 1 : -1) * (5 + Math.random() * 20);
+    $('mx-ball').style.left = x + '%'; $('mx-ball').style.top = (20 + Math.random() * 60) + '%';
   }
   const hg = M.homeGoals ?? M.score?.home ?? 0, ag = M.awayGoals ?? M.score?.away ?? 0;
   $('mx-s').textContent = `${hg} - ${ag}`;
@@ -212,7 +257,7 @@ function step() {
   $('mx-ph').style.width = ph + '%'; $('mx-pa').style.width = (100 - ph) + '%';
   $('mx-feed').innerHTML = M._feed.slice(0, 80).map((x) => `<div class="ev ${x.cls}"><b>${x.min}'</b><span>${esc(x.text)}</span></div>`).join('');
 }
-function run() { $('mx-play').textContent = '⏸'; timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, Math.max(40, 2600 / speed / 10)); }
+function run() { $('mx-play').textContent = '⏸'; timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, 1000 / speed); }
 function pause() { clearInterval(timer); timer = null; if ($('mx-play')) $('mx-play').textContent = '▶'; }
 function endMatch() {
   if (M._closed) return; M._closed = true;
@@ -224,7 +269,7 @@ function endMatch() {
     ${motm ? `<div>Cầu thủ hay nhất: <b>${esc(motm)}</b></div>` : ''}
     <div class="muted sm">${stats.shots ? `Sút ${stats.shots.home}-${stats.shots.away} • ` : ''}${stats.xg ? `xG ${(+stats.xg.home).toFixed(1)}-${(+stats.xg.away).toFixed(1)} • ` : ''}Kiểm soát ${Math.round(M.possession?.home ?? 50)}%</div>
     <div class="muted sm">Kết quả đã lưu trên điện thoại. Vào tab Đồng bộ để gửi về PC khi muốn.</div>
-    <button class="btn" data-close>Xong</button>`, () => { $('mx').classList.remove('on'); renderAll(); });
+    <button class="btn" data-close>Xong</button>`, () => { $('mx').classList.remove('on'); if (returnHome) { clearTimeout(saveTimer); kvSet('career', JSON.stringify(C)).finally(() => { location.href = './'; }); } else renderAll(); });
 }
 function openSubs() {
   const mine = M.userSide === 'away' ? M.away : M.home;
@@ -236,7 +281,7 @@ function openSubs() {
     <div class="h2">Dự bị</div><div class="list" id="sub-in">${bench.map((id) => `<div class="li" data-id="${id}"><div class="grow"><b>${esc(nameOf(id))}</b></div></div>`).join('')}</div>
     <button class="btn ghost" data-close>Đóng</button>`, () => run());
   $('sub-out').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li) return; out = Number(li.dataset.id); $('sub-out').querySelectorAll('.li').forEach((x) => x.style.background = ''); li.style.background = 'rgba(45,212,191,.15)'; };
-  $('sub-in').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li || !out) return; try { E.substitute(M, out, Number(li.dataset.id)); toast('Đã thay người'); closeSheet(); } catch (err) { toast(err.message); } };
+  $('sub-in').onclick = (e) => { const li = e.target.closest('[data-id]'); if (!li || !out) return; try { E.substitute(M, out, Number(li.dataset.id)); drawPlayers(); toast('Đã thay người'); closeSheet(); } catch (err) { toast(err.message); } };
 }
 
 /* ---------- squad ---------- */
@@ -320,8 +365,11 @@ function playerSheet(id) {
 /* ---------- inbox ---------- */
 let inboxTab = 'email';
 const fillNames = (txt) => String(txt || '').replace(/%\d+s/g, '…').replace(/\b(\d{5,6})\b/g, (m) => { const p = playerRow(Number(m)); return p ? pv(p).name : m; });
+// Newest first (the save keeps chats oldest-first and the social feed mixed)
+const newestFirst = (a, b) => ((b.date || 99999999) - (a.date || 99999999)) || ((b.id ?? 0) - (a.id ?? 0));
 function renderInbox() {
   const m = S.messages || {};
+  for (const k of ['emails', 'chats', 'social']) if (Array.isArray(m[k])) m[k].sort(newestFirst);
   let list = '';
   if (inboxTab === 'email') list = (m.emails || []).map((x, i) => `<div class="li" data-k="e${i}"><div class="grow"><b>${esc(fillNames(x.subject))}</b><span class="muted sm">${fmtDate(x.date)}</span></div></div>`).join('');
   if (inboxTab === 'chat') list = (m.chats || []).map((x, i) => `<div class="li" data-k="c${i}"><div class="grow"><b>${esc(nameOf(x.playerId))}</b><span class="muted sm">${fmtDate(x.date)} • ${esc(fillNames(x.message).slice(0, 70))}…</span></div></div>`).join('');
@@ -422,4 +470,7 @@ function renderAll() {
   ({ home: renderHome, squad: renderSquad, comp: renderComp, transfer: renderTransfer, inbox: renderInbox, sync: renderSync }[page])();
 }
 document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+// app feel on iPhone: no double-tap / pinch zoom
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 load().catch((e) => { $('loading').textContent = 'Lỗi tải Career: ' + e.message; });
