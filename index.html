@@ -207,7 +207,25 @@ tr.me td{background:rgba(45,212,191,.12);font-weight:800}
   .tiles{grid-template-columns:repeat(4,1fr)}
 }
 @media (min-width:900px){.view{max-width:1100px;margin:0 auto;width:100%}}
+/* home-screen app (see script in <head>) */
+html.ios-sa .app{bottom:auto;height:var(--app-h,100%);padding-top:0}
+html.ios-sa .top{padding-top:calc(env(safe-area-inset-top) + 26px)}
+html.ios-sa .nav{position:relative;flex:0 0 auto}
+html.ios-sa .view{padding-bottom:16px}
+html.ios-sa .sheet-bg{bottom:auto;height:var(--app-h,100%)}
+html.ios-sa .toast{top:calc(90px + env(safe-area-inset-top))}
+html.ios-sa .actionbar,html.ios-sa .savebar{bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom) - var(--sa-gap,0px))}
 </style>
+<script>
+/* iOS 26 home-screen app: the fixed viewport ends one status-bar height above the screen bottom (gap under the menu)
+   and iOS blurs the strip under the status bar. Stretch the app to the real screen and push the header below the blur. */
+(function(){var sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(!sa)return;
+var d=document.documentElement;d.classList.add('ios-sa');
+function fit(){if(!document.body)return;var p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.appendChild(p);var st=p.offsetHeight;p.remove();
+var h=window.innerHeight,g=0;if(st>0&&/iPhone|iPad|iPod/.test(navigator.userAgent)){var full=h>window.innerWidth?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);if(full>h&&full-h<140){g=full-h;h=full;}}
+d.style.setProperty('--app-h',h+'px');d.style.setProperty('--sa-gap',g+'px');}
+document.addEventListener('DOMContentLoaded',fit);window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,350);});})();
+</script>
 </head>
 <body>
 <div class="app">
