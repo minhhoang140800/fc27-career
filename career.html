@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0a0f17" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -209,6 +209,16 @@ html.ios-sa .view{padding-bottom:16px}
 html.ios-sa .sheet-bg{bottom:auto;height:var(--app-h,100%)}
 html.ios-sa .toast{top:calc(90px + env(safe-area-inset-top))}
 html.ios-sa .mx{bottom:auto;height:var(--app-h,100%);padding-top:calc(env(safe-area-inset-top) + 26px)}
+
+/* Career Deck 3.5 */
+.stack{display:flex;flex-direction:column;gap:12px}.task{width:100%;text-align:left;justify-content:space-between;color:var(--tx)}
+.mode-link{display:flex;align-items:center;justify-content:center;text-decoration:none}.advance{margin-top:10px}.advance summary,details summary{cursor:pointer;padding:10px 0;color:var(--mt)}
+.compare{overflow:auto}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ac2);outline-offset:3px}
+html[data-accent="blue"]{--ac:#60a5fa;--ac2:#93c5fd}html[data-accent="violet"]{--ac:#c4b5fd;--ac2:#ddd6fe}
+.top small,.sm{font-size:13px}.nav button{font-size:12px}.li{padding:10px 0;min-height:44px}.card{border-color:rgba(148,163,184,.09)}
+@media(min-width:900px){.nav{right:auto;top:56px;bottom:0;width:180px;flex-direction:column;justify-content:flex-start;padding:20px 8px;gap:8px}.nav button{flex:0 0 58px;flex-direction:row;gap:14px;justify-content:flex-start;padding-left:20px;border-radius:12px}.nav button.on{background:var(--p2)}.view{margin-left:180px;padding:24px}.page{max-width:1120px;margin:auto}#p-home.on{display:grid;grid-template-columns:1.25fr 1fr;align-items:start}#p-home>.match{grid-row:span 2}#p-home>.tiles{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}.spitch{max-width:480px;margin:auto}.mxbody .vpitch{max-width:480px;margin:auto}.sheet{max-width:650px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
 </style>
 <script>
 /* iOS 26 home-screen app: the fixed viewport ends one status-bar height above the screen bottom (gap under the menu)
@@ -227,7 +237,7 @@ document.addEventListener('DOMContentLoaded',fit);window.addEventListener('resiz
     <div id="top-crest"></div>
     <div class="club"><b id="top-club">Career Deck</b><small id="top-date">Đang tải…</small></div>
     <span class="chip" id="top-budget">€ --</span>
-    <span class="chip" id="top-sync">—</span>
+    <button class="chip" id="top-sync" aria-label="Trạng thái Career">—</button>
   </header>
   <main class="view" id="view">
     <div class="loading" id="loading">Đang tải Career từ PC…</div>
@@ -243,13 +253,12 @@ document.addEventListener('DOMContentLoaded',fit);window.addEventListener('resiz
     <button data-go="squad"><i>▦</i>Đội bóng</button>
     <button data-go="comp"><i>≡</i>Lịch/BXH</button>
     <button data-go="transfer"><i>⇄</i>Mua bán</button>
-    <button data-go="inbox"><i>✉</i>Hộp thư</button>
-    <button data-go="sync"><i>⟳</i>Đồng bộ</button>
+    <button data-go="sync"><i>☷</i>Thêm</button>
   </nav>
 </div>
 <div class="mx" id="mx"></div>
-<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
-<div class="toast" id="toast" hidden></div>
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Chi tiết"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script type="module" src="career-ui.js"></script>
 </body>
 </html>

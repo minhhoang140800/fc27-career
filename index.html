@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="theme-color" content="#0a0f17" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded',fit);window.addEventListener('resiz
     <div class="loading" id="loading"><div class="spin"></div><div>Đang tải dữ liệu Career…</div></div>
 
     <!-- HUB -->
-    <section class="page" id="p-hub">
+    <section class="page" id="p-hub"><a class="btn" href="./career.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Career song song ↗</a>
       <div class="card match" id="hub-match"></div>
       <button class="card hubxi" id="hub-xi"></button>
       <div class="card" id="hub-tables"></div>
@@ -1022,21 +1022,8 @@ function renderSettings() {
 /* ---------- phone progress (matches played / days advanced in career.html) ---------- */
 // career.html keeps its progress in IndexedDB on this phone. When it is ahead of the PC data,
 // show it here too: date, results of the user's fixtures, tables, next match.
-function readPhoneCareer() {
-  return new Promise((resolve) => {
-    try {
-      const r = indexedDB.open('career_deck_mobile', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onerror = () => resolve(null);
-      r.onsuccess = () => {
-        try {
-          const g = r.result.transaction('kv').objectStore('kv').get('career');
-          g.onsuccess = () => resolve(g.result || null); g.onerror = () => resolve(null);
-        } catch { resolve(null); }
-      };
-    } catch { resolve(null); }
-  });
-}
+function readPhoneCareer() { return Promise.resolve(null); }
+
 async function applyPhoneProgress(D) {
   const saved = await readPhoneCareer();
   if (!saved) return null;

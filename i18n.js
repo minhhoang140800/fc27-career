@@ -2,9 +2,29 @@
 // The UI is written in Vietnamese; in English mode every visible text (and placeholders, toasts, confirm boxes)
 // is translated on the fly with the phrase table below (longest phrases first, then short words / patterns).
 export const LANG_KEY = 'cd_lang';
-export const lang = () => localStorage.getItem(LANG_KEY) || 'en';
+export const lang = () => localStorage.getItem(LANG_KEY) || 'vi';
 
 const PHRASES = [
+  ['Chọn hai cầu thủ để đổi chỗ.', 'Select two players to swap.'],
+  ['Chưa thiết lập ngân sách Career', 'Set your Career budget first'],
+  ['Đã lưu máy', 'Saved on device'], ['Đang lưu', 'Saving'],
+  ['Career riêng', 'Parallel Career'], ['Career song song', 'Parallel Career'],
+  ['Việc cần xử lý', 'Needs attention'], ['Đội bóng sẵn sàng', 'Squad ready'],
+  ['Hợp đồng sắp hết', 'Expiring contracts'], ['Lịch sắp tới', 'Upcoming fixtures'],
+  ['Tiếp tục tới trận', 'Continue to match'], ['Chuẩn bị trận', 'Prepare match'],
+  ['Tua thời gian', 'Advance time'], ['Sim nhanh trận kế tiếp', 'Quick sim next match'],
+  ['Tiếp tục trận', 'Resume match'], ['Thêm', 'More'], ['Hoàn tác', 'Undo'],
+  ['Theo dõi', 'Shortlist'], ['Bỏ theo dõi', 'Remove from shortlist'], ['So sánh', 'Compare'],
+  ['Hộp thư từ save gốc', 'Inbox from source save'], ['Kết nối FC 27', 'Connected FC 27'],
+  ['Lưu trên thiết bị · Ghi về FC 27 đang tắt', 'Saved on device · FC 27 writeback disabled'],
+  ['Tạo nhánh từ save PC mới nhất', 'Branch from latest PC save'],
+  ['Các nhánh đã lưu', 'Saved branches'], ['Xuất bản sao', 'Export backup'], ['Nhập bản sao', 'Import backup'],
+  ['Tùy chỉnh', 'Customization'], ['Lưu tùy chỉnh', 'Save preferences'], ['Màu nhấn', 'Accent color'],
+  ['Xanh ngọc', 'Teal'], ['Xanh dương', 'Blue'], ['Tím', 'Violet'],
+  ['Ngân sách Career (triệu €)', 'Career budget (€ million)'],
+  ['Đội hình đã lưu', 'Saved lineups'], ['Lưu đội hình hiện tại', 'Save current lineup'],
+  ['So sánh cầu thủ', 'Compare players'], ['Xóa so sánh', 'Clear comparison'],
+
   ['PC có Career mới hơn nhưng điện thoại còn tiến trình chưa gửi. Bỏ tiến trình trên điện thoại và dùng bản mới từ PC?', 'The PC has a newer Career but the phone has unsent progress. Drop the phone progress and use the new one from the PC?'],
   ['Chỉ số mùa giải lấy từ save trên PC, cộng thêm các trận đá trên điện thoại. Chạm cầu thủ để xem chi tiết.', 'Season stats come from the PC save plus the matches played on the phone. Tap a player for details.'],
   ['Xếp đội hình cho trận này: chạm 2 cầu thủ để đổi chỗ. Vị trí màu vàng là đá trái sở trường.', 'Set the line-up for this match: tap 2 players to swap them. Yellow positions are out of position.'],

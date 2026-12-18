@@ -1,5 +1,6 @@
 // Career Deck – play the FC 27 career on the phone (UI). Logic lives in career-engine.js.
 import * as E from './career-engine.js';
+import { createMotion, tickMotion } from './career-motion.js';
 import { initLang, setLang, lang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,16 +29,26 @@ const crest = (name, id, small) => {
 /* ---------- storage (IndexedDB) ---------- */
 const DB = 'career_deck_mobile';
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function kvGet(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); }); }
-async function kvSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(true); t.onerror = () => rej(t.error); }); }
+async function kvGet(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => {db.close();res(r.result);}; r.onerror = () => {db.close();res(undefined);}; }); }
+async function kvSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => {db.close();res(true);}; t.onerror = () => {db.close();rej(t.error);}; }); }
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(async () => { try { await kvSet('career', JSON.stringify(C)); $('top-sync').textContent = 'Đã lưu'; } catch (e) { toast('Không lưu được trên máy: ' + e.message); } }, 300); };
+let writeQueue = Promise.resolve();
+function flushCareer() {
+  if (!C) return Promise.resolve();
+  C.localSavedAt = Date.now();
+  const data = JSON.stringify(C);
+  writeQueue = writeQueue.catch(() => {}).then(() => kvSet('career', data));
+  return writeQueue.then(() => { if ($('top-sync')) $('top-sync').textContent = 'Đã lưu máy'; }).catch(e => { toast('Lưu thất bại: ' + e.message); throw e; });
+}
+const persist = () => { clearTimeout(saveTimer); if ($('top-sync')) $('top-sync').textContent = 'Đang lưu'; saveTimer = setTimeout(() => flushCareer().catch(() => {}), 300); };
+
 
 /* ---------- state ---------- */
 let S = null; // career state from the PC
 let LIVE = null; // live game data (career-data.json): real date in the running game, transfer budget
 const WRITEBACK_ON = false; // PC side keeps writing phone progress into saves OFF until date + stats are verified
 const dmyToYmd = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? Number(m[3] + m[2] + m[1]) : null; };
+let latestRemote = null;
 let C = null; // engine career (phone progress)
 let returnHome = false; // opened from the main page's next-match card
 let page = 'home';
@@ -59,6 +70,7 @@ async function gh(path, opts = {}) {
 }
 const b64 = (txt) => { const bytes = new TextEncoder().encode(txt); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 async function sendJournal() {
+  if (!WRITEBACK_ON) { toast('Ghi về FC 27 đang tắt'); return; }
   if (!token()) { toast('Nhập GitHub Token ở tab Đồng bộ trước.'); return; }
   const j = E.buildJournal(C);
   if (!j.results.length && !j.transfers.length) { toast('Chưa có gì mới để gửi.'); return; }
@@ -87,20 +99,16 @@ async function load(forceRemote = false) {
   if (remote && LIVE?.budget != null && remote.budget == null) remote.budget = LIVE.budget;
   const saved = await kvGet('career').catch(() => null);
   let local = null; try { local = saved ? E.loadCareer(JSON.parse(saved)) : null; } catch {}
-  if (local && remote && local.base?.sha1 !== remote.save?.sha1 && !forceRemote) {
-    // a newer save came from the PC: keep the phone progress only if it was not sent yet
-    const unsent = E.buildJournal(local); const pending = (unsent.results.length || unsent.transfers.length) && local.lastJournalId !== unsent.id;
-    if (pending && !confirm('PC có Career mới hơn nhưng điện thoại còn tiến trình chưa gửi. Bỏ tiến trình trên điện thoại và dùng bản mới từ PC?')) remote = null;
+  latestRemote = remote;
+  if (local && !forceRemote) { C = local; S = C; }
+  else if (remote) {
+    if (local) await kvSet('archive-' + Date.now(), JSON.stringify(local));
+    S = remote; C = E.createCareer(remote); C.mode = 'parallel'; S = C; persist();
   }
-  if (remote && (!local || forceRemote || local.base?.sha1 !== remote.save?.sha1)) { S = remote; C = E.createCareer(remote); persist(); }
-  else if (local) { C = local; S = local.state || remote; }
-  // e-mails / social / chats are display-only: always take the PC's latest rendering of the same save
-  if (S && remote?.messages && S !== remote && S.save?.sha1 === remote.save?.sha1) S.messages = remote.messages;
-  if (S && remote?.stats && S !== remote && S.save?.sha1 === remote.save?.sha1) S.stats = remote.stats;
   if (!S) { $('loading').textContent = 'Chưa có dữ liệu Career. Mở app Career Deck trên PC (có save Career FC 27) để gửi lên.'; return; }
   $('loading').style.display = 'none';
   // buttons on the main page's next-match card: career.html?act=match | day
-  const act = new URLSearchParams(location.search).get('act');
+  const act = C.activeMatch ? null : new URLSearchParams(location.search).get('act');
   history.replaceState(null, '', location.pathname);
   go('home');
   // opened from the main page: go back there afterwards (it shows the phone progress too)
@@ -115,10 +123,10 @@ function renderTop() {
   $('top-club').textContent = S.userTeamName || 'CLB của bạn';
   $('top-date').textContent = fmtDate(C.progress?.date || C.date || S.date);
   $('top-budget').textContent = money(C.progress?.budget);
-  const j = E.buildJournal(C); const n = j.results.length + j.transfers.length;
-  const sent = C.lastJournalId === j.id;
-  $('top-sync').textContent = n ? (sent ? 'Đã gửi PC' : `${n} chưa gửi`) : 'Khớp PC';
-  $('top-sync').className = 'chip ' + (n && !sent ? 'warn' : 'ok');
+  $('top-sync').textContent = 'Career riêng';
+  $('top-sync').className = 'chip ok';
+  $('top-sync').onclick = () => go('sync');
+
 }
 
 /* ---------- home ---------- */
@@ -143,7 +151,7 @@ function renderHome() {
   const f = E.nextUserFixture(C);
   const today = C.progress?.date || S.date;
   let html = '';
-  if (LIVE?.date && S.date && LIVE.date !== S.date) {
+  if (false && LIVE?.date && S.date && LIVE.date !== S.date) {
     html += `<div class="card" style="border-color:#854d0e;background:rgba(245,158,11,.1)"><b>Game trên PC đang ở ngày ${fmtDate(LIVE.date)}</b><div class="sm" style="margin-top:4px">Save đang chơi trên điện thoại ở ngày ${fmtDate(S.date)}. Lưu game trên PC rồi chọn đúng save ở tab Đồng bộ để chơi tiếp đúng chỗ.</div></div>`;
   }
   html += '<div class="card match">';
@@ -153,10 +161,13 @@ function renderHome() {
     html += `<div class="row sb"><span class="h2">Trận kế tiếp</span><span class="chip ok">${left <= 0 ? 'Hôm nay' : left === 1 ? 'Ngày mai' : 'Còn ' + left + ' ngày'}</span></div>
       <div class="muted sm" style="margin-top:4px">${esc(compName(f[1]))} • Vòng ${f[2]} • ${fmtDate(f[3])} ${fmtTime(f[4], f[3])}</div>
       <div class="vs">${side(f[7])}<b class="muted">VS</b>${side(f[8])}</div>
-      <div class="grid2"><button class="btn" id="go-match">▶ Tới trận đấu</button><button class="btn ghost" id="go-day">Qua 1 ngày</button></div>
-      <button class="btn ghost" id="go-quick" style="width:100%;margin-top:8px">⚡ Sim nhanh tới hết trận kế tiếp</button>`;
+      <div class="grid2"><button class="btn" id="go-match">${left <= 0 ? 'Chuẩn bị trận' : 'Tiếp tục tới trận'}</button><button class="btn ghost" id="go-day">Qua 1 ngày</button></div>
+      <details class="advance"><summary>Tua thời gian</summary><button class="btn ghost" id="go-quick">Sim nhanh trận kế tiếp</button></details>`;
   } else html += '<div class="muted">Không còn trận nào trong lịch.</div>';
   html += '</div>';
+  const problems = squad(S.userTeamId).filter(p => p.inj || (p.fit != null && p.fit < 65));
+  const expiring = squad(S.userTeamId).filter(p => p.con && p.con <= Math.floor(today / 10000) + 1);
+  html += `<div class="card"><div class="row sb"><b>Việc cần xử lý</b><button class="chip" id="home-mail">Hộp thư ›</button></div><div class="list">${problems.slice(0,3).map(p => `<button class="li task" data-task="${p.id}"><span class="grow">${esc(p.name)}</span><span>${p.inj ? '✚ Chấn thương' : 'Thể lực ' + Math.round(p.fit) + '%'}</span></button>`).join('')}${expiring.length ? `<button class="li task" data-team-task>Hợp đồng sắp hết <b>${expiring.length}</b></button>` : ''}${!problems.length && !expiring.length ? '<div class="muted sm">Đội bóng sẵn sàng</div>' : ''}</div></div>`;
   // tiles (line-up, table position, transfers, inbox)
   const L = lineupOk();
   const g = mainGroup();
@@ -171,18 +182,25 @@ function renderHome() {
     <button class="tile" id="t-tr"><b>Chuyển nhượng</b><div class="big2">${money(C.progress?.budget)}</div><div class="row sb sm"><span class="muted">Ngân sách</span><b style="color:var(--ac)">Mua bán ›</b></div></button>
     <button class="tile" id="t-ib"><b>Hộp thư</b><div class="big">${(m.emails || []).length}</div><div class="muted sm">email • ${(m.chats || []).length} tin nhắn • ${(m.social || []).length} bài MXH</div></button>
   </div>`;
+  const upcoming = S.fixtures.filter(x => (x[7] === S.userTeamId || x[8] === S.userTeamId) && x[3] >= today && !C.progress.results[x[0]] && x[11] === 0).sort((a,b) => a[3]-b[3]).slice(0,3);
+  html += `<div class="card"><div class="h2">Lịch sắp tới</div>${upcoming.map(x => `<div class="li row sb"><span>${esc(teamName(x[7] === S.userTeamId ? x[8] : x[7]))}</span><small class="muted">${fmtDate(x[3])}</small></div>`).join('')}</div>`;
   const recent = (C.progress?.recent || []).slice(-6).reverse();
   if (recent.length) html += `<div class="card"><div class="h2">Kết quả gần đây trên điện thoại</div><div class="list">${recent.map((r) => `<div class="li"><div class="grow"><b>${esc(teamName(r.home))} ${r.homeGoals} - ${r.awayGoals} ${esc(teamName(r.away))}</b><span class="muted sm">${fmtDate(r.date)} • ${esc(compName(r.comp))}</span></div></div>`).join('')}</div></div>`;
   const news = (C.progress?.news || []).slice(-8).reverse();
   if (news.length) html += `<div class="card"><div class="h2">Tin mới</div><div class="list">${news.map((n) => `<div class="li"><div class="grow"><b>${esc(n.title || n.text || '')}</b><span class="muted sm">${fmtDate(n.date)}</span></div></div>`).join('')}</div></div>`;
+  if(C.activeMatch) html = `<button class="btn" id="resume-match">Tiếp tục trận · ${C.activeMatch.minute}′</button>` + html;
   $('p-home').innerHTML = html;
+  $('resume-match')?.addEventListener('click',()=>openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch)));
+  $('home-mail').onclick = () => go('inbox');
+  document.querySelectorAll('[data-task]').forEach(b => b.onclick = () => playerSheet(Number(b.dataset.task)));
+  document.querySelector('[data-team-task]')?.addEventListener('click', () => { squadView = 'hub'; go('squad'); });
   $('t-xi').onclick = () => { squadView = 'sheet'; go('squad'); };
   $('t-rank').onclick = () => { compTab = 'table'; go('comp'); };
   $('t-tr').onclick = () => go('transfer');
   $('t-ib').onclick = () => go('inbox');
-  $('go-match')?.addEventListener('click', () => { const fx = E.advanceToNextMatch(C); persist(); if (fx) openPreMatch(fx[0] ?? fx.index ?? fx); });
-  $('go-day')?.addEventListener('click', () => { const r = E.advanceDay(C); persist(); toast(`Ngày ${fmtDate(r.date)} • ${r.simulated} trận khác đã xong${r.userMatchToday ? ' • Hôm nay có trận của bạn' : ''}`); renderAll(); });
-  $('go-quick')?.addEventListener('click', () => { const fx = E.advanceToNextMatch(C); if (fx) { E.quickSim(C, fx[0] ?? fx.index ?? fx); persist(); toast('Đã sim xong trận.'); renderAll(); } });
+  $('go-match')?.addEventListener('click', () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = E.advanceToNextMatch(C); persist(); if (fx) openPreMatch(fx[0] ?? fx.index ?? fx); });
+  $('go-day')?.addEventListener('click', () => { if(C.activeMatch){toast('Hãy hoàn tất trận đang chơi');return;} const r = E.advanceDay(C); persist(); toast(`Ngày ${fmtDate(r.date)} • ${r.simulated} trận khác đã xong${r.userMatchToday ? ' • Hôm nay có trận của bạn' : ''}`); renderAll(); });
+  $('go-quick')?.addEventListener('click', () => { if(C.activeMatch){openMatch(C.activeMatch.fixtureIndex,0,E.restoreMatch(C.activeMatch));return;} const fx = E.advanceToNextMatch(C); if (fx) { E.quickSim(C, fx[0] ?? fx.index ?? fx); persist(); toast('Đã sim xong trận.'); renderAll(); } });
 }
 
 /* ---------- players: fitness ring, stats ---------- */
@@ -223,7 +241,8 @@ const PITCH_LINES = '<i class="ln" style="inset:3% 5%"></i><i class="ln" style="
 const idAt = (L, k) => (k.kind === 'slot' ? L.slots[k.i].playerid : k.kind === 'sub' ? L.subs[k.i] : L.reserves[k.i]);
 const setAt = (L, k, id) => { if (k.kind === 'slot') L.slots[k.i].playerid = id; else if (k.kind === 'sub') L.subs[k.i] = id; else L.reserves[k.i] = id; };
 function board(host, L, opts = {}) {
-  let tab = 'sub'; let pick = null;
+  let tab = 'sub'; let pick = null; const undo = [];
+  const snapshot = () => { undo.push(structuredClone(L)); if(undo.length>20) undo.shift(); };
   const sum = () => {
     const ps = L.slots.map((x) => pInfo(x.playerid)).filter(Boolean);
     const ovr = ps.length ? Math.round(ps.reduce((a, p) => a + p.ovr, 0) / ps.length) : 0;
@@ -234,8 +253,8 @@ function board(host, L, opts = {}) {
   const benchGrid = () => benchList().map((id, i) => `<button class="btok" data-k="${tab}" data-i="${i}">${benchHTML(id)}</button>`).join('') || '<div class="muted sm" style="grid-column:1/-1;padding:8px">Trống.</div>';
   const draw = () => {
     host.innerHTML = `<div class="spitch">${PITCH_LINES}${L.slots.map((x, i) => { const q = slotXY(x); return `<button class="stok" data-k="slot" data-i="${i}" style="left:${q.left}%;top:${q.top}%">${tokHTML(x.playerid, POS_CODE[x.posId])}</button>`; }).join('')}</div>
-      <div class="bsum"><div class="bsv">${sum()}</div>${opts.auto === false ? '' : '<button class="btn ghost" data-auto>⟳ Tối ưu ĐH</button>'}</div>
-      <div class="muted sm bhint">${opts.hint || 'Chạm 2 cầu thủ để đổi chỗ (trên sân, dự bị hoặc dự phòng). Vị trí màu vàng là đá trái sở trường.'}</div>
+      <div class="bsum"><div class="bsv">${sum()}</div>${opts.auto === false ? '' : '<button class="btn ghost" data-undo>Hoàn tác</button>'}${opts.auto === false ? '' : '<button class="btn ghost" data-auto>⟳ Tối ưu ĐH</button>'}</div>
+      <div class="muted sm bhint">${opts.hint || 'Chọn hai cầu thủ để đổi chỗ.'}</div>
       <div class="seg bseg"><button data-tab="sub" class="on">Dự bị <small>${(L.subs || []).length}</small></button>${opts.reserves === false ? '' : `<button data-tab="res">Dự phòng <small>${(L.reserves || []).length}</small></button>`}</div>
       <div class="bgrid">${benchGrid()}</div>`;
   };
@@ -248,9 +267,10 @@ function board(host, L, opts = {}) {
   const refresh = (k) => { const el = tokOf(k); if (el) el.innerHTML = k.kind === 'slot' ? tokHTML(L.slots[k.i].playerid, POS_CODE[L.slots[k.i].posId]) : benchHTML(idAt(L, k)); };
   const clear = () => { host.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel')); pick = null; setHint(); };
   // the picked player stays picked when switching between Dự bị / Dự phòng (to swap a sub with a reserve)
-  const setHint = () => { const h = host.querySelector('.bhint'); if (!h) return; const id = pick ? idAt(L, pick) : null; h.innerHTML = id != null ? `Đã chọn <b>${esc(nameOf(id))}</b> — chạm người muốn đổi (có thể chuyển tab Dự bị / Dự phòng).` : esc(opts.hint || 'Chạm 2 cầu thủ để đổi chỗ (trên sân, dự bị hoặc dự phòng). Vị trí màu vàng là đá trái sở trường.'); };
+  const setHint = () => { const h = host.querySelector('.bhint'); if (!h) return; const id = pick ? idAt(L, pick) : null; h.innerHTML = id != null ? `Đã chọn <b>${esc(nameOf(id))}</b> · chọn người thay.` : esc(opts.hint || 'Chọn hai cầu thủ để đổi chỗ.'); };
   host.onclick = (e) => {
-    if (e.target.closest('[data-auto]')) { autoPick(L); clear(); draw(); opts.onChange?.(); return; }
+    if (e.target.closest('[data-undo]')) { const prev=undo.pop();if(prev){Object.assign(L,prev);clear();draw();opts.onChange?.();}return;}
+    if (e.target.closest('[data-auto]')) { snapshot();autoPick(L); clear(); draw(); opts.onChange?.(); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; redrawBench(); if (pick) { tokOf(pick)?.classList.add('sel'); setHint(); } return; }
     const t = e.target.closest('[data-k]'); if (!t) return;
     const k = { kind: t.dataset.k, i: Number(t.dataset.i) };
@@ -259,7 +279,7 @@ function board(host, L, opts = {}) {
     const a = idAt(L, pick), b = idAt(L, k);
     if (opts.onPair) { const r = opts.onPair(pick, k, a, b); if (r !== true) { clear(); if (r === 'redraw') { refresh(pick); refresh(k); redrawBench(); host.querySelector('.bsv').innerHTML = sum(); } return; } }
     if (pick.kind === k.kind && pick.kind !== 'slot') { clear(); return; } // two subs (or two reserves): same list, nothing to change
-    setAt(L, pick, b); setAt(L, k, a);
+    snapshot();setAt(L, pick, b); setAt(L, k, a);
     refresh(pick); refresh(k); if (pick.kind !== 'slot' && k.kind !== 'slot') redrawBench(); clear(); setHint();
     host.querySelector('.bsv').innerHTML = sum();
     opts.onChange?.();
@@ -298,7 +318,7 @@ function openPreMatch(fi) {
     <div class="tacbox" id="pm-tac">${tacHTML(tac)}</div>
     <div class="ctrl"><button class="btn ghost" id="pm-quick">⚡ Sim nhanh</button><button class="btn" id="pm-go" style="flex:2">▶ Bắt đầu trận</button></div>`;
   $('mx').classList.add('on');
-  if (L) board($('pm-board'), L, { onChange: lineupChanged, hint: 'Xếp đội hình cho trận này: chạm 2 cầu thủ để đổi chỗ. Vị trí màu vàng là đá trái sở trường.' });
+  if (L) board($('pm-board'), L, { onChange: lineupChanged, hint: 'Chọn hai cầu thủ để đổi chỗ.' });
   else $('pm-board').innerHTML = '<div class="muted">Không có đội hình từ game, máy sẽ tự xếp.</div>';
   bindTac($('pm-tac'), (v) => { tac = v; localStorage.setItem('cd_tac', v); });
   $('pm-back').onclick = () => { closeMx(); renderAll(); };
@@ -365,102 +385,49 @@ function drawPlayers() {
 // the nearest defender presses him. Engine events (shots, saves, goals, corners) send the ball to the box.
 const clampP = (v) => Math.max(3, Math.min(97, v));
 function initMotion() {
-  M._ball = { left: 50, top: 50 }; M._own = Math.random() < 0.5 ? 'u' : 'o'; M._carrier = null; M._hold = 0; M._t = 0;
-  M._pos = new Map();
+  const players = [];
+  for (const u of [true, false]) for (const p of sideList(u)) {
+    const a=anchorOf(p.id,u);
+    players.push({...p,user:u,gk:!!a.gk,left:a.left,top:a.top,baseLeft:a.left,baseTop:a.top});
+  }
+  M.motion = M.motion || createMotion(players, M.seed);
+  placeAll();
 }
-function shareU() { const h = M.possession?.home ?? 50; return (M.userSide === 'away' ? 100 - h : h) / 100; }
 function sideList(u) { return (u ? mySide() : oppSide()).lineup; }
-function pickReceiver(u) {
-  // forward-biased pass to a team-mate near the ball (never the keeper unless under pressure)
-  const list = sideList(u).filter((p) => p.id !== M._carrier && !anchorOf(p.id, u).gk);
-  if (!list.length) return null;
-  const b = M._ball; let tot = 0;
-  const w = list.map((p) => { const a = M._pos.get(p.id) || anchorOf(p.id, u); const fwd = u ? b.top - a.top : a.top - b.top; const d = Math.hypot(a.left - b.left, a.top - b.top);
-    const v = Math.max(0.05, (1 + fwd / 25)) * Math.exp(-d / 28); tot += v; return v; });
-  let r = Math.random() * tot; for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; } return list[list.length - 1];
+function syncMotionRoster() {
+  if (!M?.motion) return;
+  const ids = new Set([...mySide().lineup,...oppSide().lineup].map(p=>p.id));
+  M.motion.players = M.motion.players.filter(p=>ids.has(p.id));
+  for(const u of [true,false]) for(const p of sideList(u)) if(!M.motion.players.some(q=>q.id===p.id)) {
+    const a=anchorOf(p.id,u); M.motion.players.push({...p,user:u,gk:!!a.gk,left:a.left,top:a.top,baseLeft:a.left,baseTop:a.top,vx:0,vy:0});
+  }
+  if (!ids.has(M.motion.owner)) M.motion.owner=null;
+  if (M.motion.flight && !ids.has(M.motion.flight.to)) M.motion.flight=null;
 }
 function motionTick() {
   if (!M || M.finished || M._panel === 'subs') return;
-  M._t++;
-  if (M._hold > 0) M._hold--;
-  else {
-    // turnover so that, over time, the user's share of the ball matches the engine's possession
-    const s = shareU(); const k = 0.22;
-    if (M._own === 'u' ? Math.random() < k * (1 - s) : Math.random() < k * s) { M._own = M._own === 'u' ? 'o' : 'u'; M._carrier = null; }
-    const u = M._own === 'u';
-    const rec = M._carrier == null || Math.random() < 0.6 ? pickReceiver(u) : null; // pass, or keep dribbling
-    if (rec) M._carrier = rec.id;
-    const c = M._carrier != null ? (M._pos.get(M._carrier) || anchorOf(M._carrier, u)) : null;
-    if (c) M._ball = { left: clampP(c.left + (Math.random() - 0.5) * 4), top: clampP(c.top + (u ? -3 : 3)) };
-  }
-  placeAll();
+  if((M.motionTicks||0)<24){tickMotion(M.motion,.1,mySide().tactic || 0);M.motionTicks=(M.motionTicks||0)+1;} placeAll();
 }
 function placeAll() {
-  const b = M._ball; const tac = mySide().tactic || 0;
-  const pos = new Map();
-  for (const u of [true, false]) {
-    const own = (M._own === 'u') === u;
-    const prog = u ? (100 - b.top) / 100 : b.top / 100; // how far the ball is towards the goal this side attacks
-    const t = u ? tac : 0;
-    // vertical shift of the block (positive = towards the goal this side attacks)
-    const shift = own ? 8 + 3 * t + prog * 16 : -3 + 2 * t + (prog - 0.5) * 10;
-    const width = own ? 1.08 + 0.03 * t : 0.82;
-    const slide = (b.left - 50) * (own ? 0.15 : 0.32);
-    for (const p of sideList(u)) {
-      const a = anchorOf(p.id, u);
-      const jx = Math.sin((M._t + p.id % 17) * 0.7) * 1.6, jy = Math.cos((M._t + p.id % 13) * 0.6) * 1.4;
-      let left, top;
-      if (a.gk) { left = 50 + (a.left - 50) + (b.left - 50) * 0.15; top = a.top + (u ? -1 : 1) * (own ? 3 : 0); }
-      else {
-        left = 50 + (a.left - 50) * width + slide + jx;
-        top = a.top + (u ? -shift : shift) + jy;
-        // stay goal-side when defending: never behind the own goal line area
-        top = u ? Math.min(top, 90) : Math.max(top, 10);
-      }
-      pos.set(p.id, { left: clampP(left), top: clampP(top) });
-    }
-  }
-  // ball carrier on the ball, nearest opponent presses
-  if (M._carrier != null && pos.has(M._carrier)) {
-    pos.set(M._carrier, { left: b.left, top: clampP(b.top + (M._own === 'u' ? 2.5 : -2.5)) });
-    let best = null, bd = 1e9;
-    for (const p of sideList(M._own !== 'u')) { if (anchorOf(p.id, M._own !== 'u').gk) continue; const q = pos.get(p.id); const d = Math.hypot(q.left - b.left, q.top - b.top); if (d < bd) { bd = d; best = p.id; } }
-    if (best != null) { const q = pos.get(best); pos.set(best, { left: q.left + (b.left - q.left) * 0.65, top: q.top + (b.top - q.top) * 0.65 }); }
-  }
-  M._pos = pos; PXY = pos;
-  const dur = Math.max(0.25, 0.7 / speed);
-  for (const [id, q] of pos) { const el = M._els?.get(id); if (el) { el.style.transitionDuration = dur + 's'; el.style.left = q.left + '%'; el.style.top = q.top + '%'; } }
-  const ball = $('mx-ball'); if (ball) { ball.style.transitionDuration = dur + 's'; ball.style.left = b.left + '%'; ball.style.top = b.top + '%'; }
+  if(!M?.motion) return;
+  M._pos = new Map(M.motion.players.map(p=>[p.id,{left:p.left,top:p.top}])); PXY=M._pos;
+  for(const [id,q] of M._pos) { const el=M._els?.get(id); if(el) { el.style.transitionDuration=(.1/speed)+'s'; el.style.left=q.left+'%'; el.style.top=q.top+'%'; el.classList.toggle('act',id===M.motion.owner); } }
+  const ball=$('mx-ball'); if(ball) { ball.style.transitionDuration=(.1/speed)+'s'; ball.style.left=M.motion.ball.left+'%'; ball.style.top=M.motion.ball.top+'%'; }
 }
-// engine events drive the ball: shots to the box, saves to the keeper, goals into the net, restart after a goal
-function motionEvent(e, myId) {
-  if (!e.teamId) return;
-  const u = e.teamId === myId;
-  const goalTop = u ? 2 : 98;
-  if (['shot', 'miss', 'save', 'goal', 'corner'].includes(e.type)) {
-    M._own = u ? 'u' : 'o';
-    if (e.playerId != null && (M._pos.has(e.playerId))) M._carrier = e.playerId;
-    if (e.type === 'goal') { M._ball = { left: 44 + Math.random() * 12, top: goalTop }; M._hold = 3; M._afterGoal = u ? 'o' : 'u'; }
-    else if (e.type === 'corner') { M._ball = { left: Math.random() < 0.5 ? 3 : 97, top: u ? 3 : 97 }; M._hold = 2; }
-    else if (e.type === 'save') { M._ball = { left: 45 + Math.random() * 10, top: u ? 7 : 93 }; M._own = u ? 'o' : 'u'; M._carrier = null; M._hold = 2; }
-    else { M._ball = { left: 30 + Math.random() * 40, top: u ? 14 + Math.random() * 6 : 80 + Math.random() * 6 }; M._hold = 1; }
-    placeAll();
-  }
-  document.querySelectorAll('#vp .md.act').forEach((n) => n.classList.remove('act'));
-  if (e.playerId != null) M._els?.get(e.playerId)?.classList.add('act');
-}
-function motionKickoff() { if (!M._afterGoal || M._hold > 0) return; M._own = M._afterGoal; M._afterGoal = null; M._carrier = null; M._ball = { left: 50, top: 50 }; M._pos = new Map(); placeAll(); }
+function motionEvent(e,myId) { /* Spatial events already changed the ball in career-motion. */ }
+function motionKickoff() {}
 let anim = null;
 const DOTV = ['face', 'num', 'ovr']; const DOTV_LABEL = { face: '🙂 Mặt', num: '# Số áo', ovr: 'OVR' };
-function openMatch(fixtureIndex, tac = 0) {
+function openMatch(fixtureIndex, tac = 0, resumed = null) {
   // a new seed each time: playing the match again does not replay the same result
-  M = E.startMatch(C, fixtureIndex, { userTactic: tac, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
+  M = resumed || E.startMatch(C, fixtureIndex, { userTactic: tac, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
+  if(resumed) tac = (resumed.home.user ? resumed.home : resumed.away).tactic;
   const f = S.fixtures.find((x) => x[0] === fixtureIndex);
-  M._f = f; M._feed = []; M._panel = 'pitch';
+  M._f = f; M._feed = M._feed || []; M._panel = 'pitch';
   const mine = mySide();
   // the user's starters keep the slots of the line-up set before kick-off (same order as the slots)
-  const L0 = lineupOk();
-  const slots = L0 ? L0.slots.map((x, i) => ({ ...x, playerid: mine.lineup[i]?.id ?? null })) :
+  const L0 = resumed?._board || lineupOk();
+  const slots = L0 ? L0.slots.map((x, i) => ({ ...x, playerid: (resumed ? x.playerid : mine.lineup[i]?.id) ?? null })) :
     mine.lineup.map((p) => { const s = SPOT[pInfo(p.id)?.pos] || SPOT.CM; return { playerid: p.id, posId: Math.max(0, POS_CODE.indexOf(pInfo(p.id)?.pos)), x: s[1] / 100, y: (s[0] - 5) / 45 }; });
   M._board = { formation: L0?.formation || '', slots, subs: mine.bench.map((p) => p.id), reserves: [] };
   $('mx').innerHTML = `
@@ -478,6 +445,7 @@ function openMatch(fixtureIndex, tac = 0) {
     <div class="tacbox" id="mx-tacbox">${tacHTML(tac)}</div>
     <div class="mtabs"><button data-p="subs"><i>⇄</i>Thay người <small id="mx-subn">0/5</small></button><button data-p="feed"><i>☰</i>Diễn biến</button><button data-p="stats"><i>▮▮</i>Thông số</button></div>`;
   $('mx').classList.add('on');
+  matchRoles();
   initMotion();
   drawPlayers();
   placeAll();
@@ -487,7 +455,7 @@ function openMatch(fixtureIndex, tac = 0) {
   bindTac($("mx-tacbox"), (v) => { E.setTactic(M, v); localStorage.setItem('cd_tac', v); });
   $('mx-end').onclick = () => { pause(); while (!M.finished && !M.done) step(); endMatch(); };
   document.querySelector('#mx .mtabs').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) showPanel(M._panel === b.dataset.p ? 'pitch' : b.dataset.p); };
-  run();
+  if (resumed) { stepDisplay(); pause(); } else { checkpoint(); run(); }
 }
 function showPanel(p) {
   const wasSubs = M._panel === 'subs';
@@ -506,7 +474,7 @@ function renderSubs() {
   for (const s of B.slots) if (s.playerid != null && !onPitch.has(s.playerid)) s.playerid = null; // sent off
   $('mp-subs').innerHTML = `<div class="subhead"><b>Thay người ${mine.substitutions}/5</b><button class="btn" id="sb-done">Tiếp tục trận ▶</button></div><div id="sb-board"></div>`;
   board($('sb-board'), B, { auto: false, reserves: false,
-    hint: 'Chạm cầu thủ trên sân rồi chạm người dự bị để thay. Chạm 2 người trên sân để đổi vị trí.',
+    hint: 'Chọn cầu thủ rồi chọn người thay.',
     onPair: (a, b, idA, idB) => {
       if (a.kind === 'slot' && b.kind === 'slot') return idA != null && idB != null; // swap positions
       const slot = a.kind === 'slot' ? a : b.kind === 'slot' ? b : null; const sub = a.kind === 'sub' ? a : b.kind === 'sub' ? b : null;
@@ -516,6 +484,7 @@ function renderSubs() {
       if (mine.substitutions >= 5) { toast('Đã dùng hết 5 lượt thay người.'); return false; }
       if (!E.substitute(M, outId, inId)) { toast('Không thay được.'); return false; }
       B.slots[slot.i].playerid = inId; B.subs = mine.bench.map((p) => p.id);
+      syncMotionRoster(); checkpoint();
       $('mx-subn').textContent = `${mine.substitutions}/5`;
       document.querySelector('#mp-subs .subhead b').textContent = `Thay người ${mine.substitutions}/5`;
       const ev = M.events[M.events.length - 1]; if (ev?.type === 'sub') M._feed.unshift({ min: ev.minute ?? M.minute, cls: '', text: evText(ev) });
@@ -562,9 +531,11 @@ function step() {
     motionEvent(e, myId);
     if (e.type === 'sub' && e.teamId === myId) { const s = M._board.slots.find((x) => x.playerid === e.outId); if (s) s.playerid = e.inId; }
     if (e.type === 'sub' && M._role?.has(e.outId)) M._role.set(e.inId, M._role.get(e.outId));
+    if (e.type === 'sub' || e.type === 'red') syncMotionRoster();
     if ((e.type === 'sub' || e.type === 'red') && M._panel !== 'subs') { drawPlayers(); placeAll(); }
   }
   motionKickoff();
+  checkpoint();
   $('mx-s').textContent = `${M.homeGoals ?? 0} - ${M.awayGoals ?? 0}`;
   $('mx-m').textContent = `${M.minute ?? 0}'`;
   const ph = Math.round(M.possession?.home ?? 50);
@@ -573,11 +544,11 @@ function step() {
   if (M._panel === 'stats') $('mp-stats').innerHTML = statsHTML();
 }
 const feedHTML = () => M._feed.slice(0, 80).map((x) => `<div class="ev ${x.cls}"><b>${x.min}'</b><span>${esc(x.text)}</span></div>`).join('') || '<div class="muted sm">Chưa có diễn biến.</div>';
-function run() { if (M._panel === 'subs') return; $('mx-play').textContent = '⏸'; clearInterval(timer); clearInterval(anim); timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, 1000 / speed); anim = setInterval(motionTick, 450 / speed); }
+function run() { if (M._panel === 'subs') return; $('mx-play').textContent = '⏸'; clearInterval(timer); clearInterval(anim); timer = setInterval(() => { step(); if (M.finished || M.done) { pause(); endMatch(); } }, 2400 / speed); anim = setInterval(motionTick, 100 / speed); }
 function pause() { clearInterval(timer); clearInterval(anim); timer = null; anim = null; if ($('mx-play')) $('mx-play').textContent = '▶'; }
 function endMatch() {
   if (M._closed) return; M._closed = true;
-  E.finishMatch(C, M); persist();
+  E.finishMatch(C, M); delete C.activeMatch; persist();
   const hg = M.homeGoals ?? 0, ag = M.awayGoals ?? 0;
   const motm = M.motm ? nameOf(M.motm.playerId ?? M.motm) : '';
   const mine = (M.ratings || []).filter((r) => r.teamId === mySide().teamId).sort((a, b) => b.rating - a.rating);
@@ -596,7 +567,7 @@ function renderSquad() {
   const L = lineupOk();
   const seg = `<div class="seg" id="sq-seg"><button data-v="sheet" class="${squadView === 'sheet' ? 'on' : ''}">Đội hình</button><button data-v="hub" class="${squadView === 'hub' ? 'on' : ''}">Squad hub</button></div>`;
   if (squadView === 'sheet' && L) {
-    $('p-squad').innerHTML = seg + `<div class="row sb"><span class="muted sm">Sơ đồ <b style="color:var(--tx)">${esc(L.formation || '')}</b></span><span class="muted sm">Dùng cho các trận đá trên điện thoại</span></div><div id="sq-board"></div>`;
+    $('p-squad').innerHTML = seg + `<div class="row sb"><span class="muted sm">Sơ đồ <b style="color:var(--tx)">${esc(L.formation || '')}</b></span><span class="muted sm">Career riêng</span></div><div id="sq-board"></div>`;
     board($('sq-board'), L, { onChange: lineupChanged });
   } else {
     const list = squad(S.userTeamId).map((p) => ({ ...p, st: statsOf(p.id) }));
@@ -648,6 +619,7 @@ function marketList() {
   for (const row of P()) {
     const p = pv(row);
     if (p.teamId === S.userTeamId) continue;
+    if (MK.f === 'short' && !(C.shortlist || []).includes(p.id)) continue;
     if (MK.gender !== 'ALL' && (MK.gender === 'F') !== !!p.female) continue;
     if (MK.pos !== 'ALL' && p.pg !== MK.pos) continue;
     if (MK.min && p.ovr < MK.min) continue;
@@ -674,9 +646,9 @@ function renderTransfer() {
   const hist = (C.progress?.transfers || []).slice().reverse();
   const chip = (f, t) => `<button class="chip${MK.f === f ? ' on' : ''}" data-f="${f}">${t}</button>`;
   const opt = (v, t, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`;
-  $('p-transfer').innerHTML = `<div class="card"><div class="row sb"><b>Ngân sách</b><b style="color:var(--ac)">${money(C.progress?.budget)}</b></div><div class="muted sm">Ngân sách chỉ tính trên điện thoại; game giữ số tiền thật của bạn.</div></div>
+  $('p-transfer').innerHTML = `<div class="card"><div class="row sb"><b>Ngân sách</b><b style="color:var(--ac)">${money(C.progress?.budget)}</b></div></div>
     <input id="mk-q" type="search" placeholder="Tìm cầu thủ hoặc CLB…" value="${esc(MK.q)}">
-    <div class="chips" id="mk-chips">${chip('wk', 'Wonderkids')}${chip('pot', 'POT 88+')}${chip('fa', 'Tự do')}${chip('exp', 'Hết HĐ mùa này')}${chip('all', 'Tất cả')}</div>
+    <div class="chips" id="mk-chips">${chip('short', 'Theo dõi')}${chip('wk', 'Wonderkids')}${chip('pot', 'POT 88+')}${chip('fa', 'Tự do')}${chip('exp', 'Hết HĐ mùa này')}${chip('all', 'Tất cả')}</div>
     <div class="mkbar">
       <select id="mk-pos">${opt('ALL', 'Mọi vị trí', MK.pos)}${opt('GK', 'Thủ môn', MK.pos)}${opt('DEF', 'Hậu vệ', MK.pos)}${opt('MID', 'Tiền vệ', MK.pos)}${opt('FWD', 'Tiền đạo', MK.pos)}</select>
       <select id="mk-min">${opt('0', 'OVR bất kỳ', String(MK.min))}${[70, 75, 80, 85].map((v) => opt(String(v), 'OVR ' + v + '+', String(MK.min))).join('')}</select>
@@ -708,7 +680,10 @@ function playerSheet(id) {
       <label class="muted sm">Hoặc đổi người (+ bù tiền, triệu €, âm = họ bù)</label>
       <select id="ps-mine">${squad(S.userTeamId).map((m) => `<option value="${m.id}">${esc(m.name)} (${m.ovr}, ${money(E.playerValue(m))})</option>`).join('')}</select>
       <input id="ps-cash" type="number" inputmode="decimal" value="0"><button class="btn ghost" id="ps-swap">Đề nghị trao đổi</button>`}
+    <div class="grid2"><button class="btn ghost" id="ps-watch">${(C.shortlist || []).includes(id) ? 'Bỏ theo dõi' : 'Theo dõi'}</button><button class="btn ghost" id="ps-compare">So sánh</button></div>
     <button class="btn ghost" data-close>Đóng</button>`);
+  $('ps-watch').onclick = () => { C.shortlist ||= []; C.shortlist = C.shortlist.includes(id) ? C.shortlist.filter(x=>x!==id) : [...C.shortlist,id]; persist(); playerSheet(id); };
+  $('ps-compare').onclick = () => comparePlayer(id);
   $('ps-bid')?.addEventListener('click', () => {
     const fee = Math.round(Number($('ps-fee').value) * 1e6);
     const r = E.bid(C, id, fee); persist();
@@ -730,7 +705,8 @@ function playerSheet(id) {
 }
 
 /* ---------- inbox ---------- */
-let inboxTab = 'email';
+let inboxTab = 'email'; let inboxUnread = false;
+const mailKey = (type,x) => type+':'+(x.id ?? x.key ?? x.subject ?? x.message ?? '')+':'+(x.date||'');
 const fillNames = (txt) => String(txt || '').replace(/%\d+s/g, '…').replace(/\b(\d{5,6})\b/g, (m) => { const p = playerRow(Number(m)); return p ? pv(p).name : m; });
 // Newest first (the save keeps chats oldest-first and the social feed mixed)
 const newestFirst = (a, b) => ((b.date || 0) - (a.date || 0)) || ((b.id ?? 0) - (a.id ?? 0));
@@ -764,14 +740,17 @@ function renderInbox() {
   const m = S.messages || {};
   for (const k of ['emails', 'chats', 'social']) if (Array.isArray(m[k])) m[k].sort(newestFirst);
   let list = '';
-  if (inboxTab === 'email') list = `<div class="card list mlist">${(m.emails || []).map((x, i) => `<div class="li" data-k="e${i}"><div class="av">${initials(mailFrom(x))}</div><div class="grow"><div class="row sb"><span class="from">${esc(mailFrom(x))}</span><span class="muted sm">${fmtDate(x.date)}</span></div><b>${esc(fillNames(x.subject))}</b><span class="pv">${esc(mailPreview(x))}</span></div></div>`).join('') || '<div class="muted sm">Trống.</div>'}</div>`;
-  if (inboxTab === 'chat') list = `<div class="card list mlist">${(m.chats || []).map((x, i) => { const p = pInfo(x.playerId); return `<div class="li" data-k="c${i}">${p ? face(p) : '<div class="av">?</div>'}<div class="grow"><div class="row sb"><span class="from">${esc(nameOf(x.playerId))}</span><span class="muted sm">${fmtDate(x.date)}</span></div><span class="pv">${esc(fillNames(x.message))}</span></div></div>`; }).join('') || '<div class="muted sm">Trống.</div>'}</div>`;
-  if (inboxTab === 'social') list = (m.social || []).map((x) => { const a = socialAuthor(x); const cm = (x.comments || []).filter((c) => c.text && /CUSTOMCOMMENT/i.test(c.key || '')); return `<div class="card post"><div class="row">${a.av}<div class="grow"><b>${esc(a.name)} <span class="vf">✔</span></b><span class="muted sm">${esc(a.handle)} • ${x.date ? fmtDate(x.date) : 'Sắp diễn ra'}</span></div></div><div class="ptxt">${esc(fillNames(x.text))}</div>${cm.length ? `<div class="pcm">${cm.map((c, k) => `<div><b>@Fan${(x.id * 7 + k * 13) % 900 + 100}</b> ${esc(fillNames(c.text))}</div>`).join('')}</div>` : ''}<div class="muted sm">♥ ${((x.id * 37) % 180 + 12) / 10}K • 💬 ${cm.length}</div></div>`; }).join('') || '<div class="card muted sm">Trống.</div>';
+  if (inboxTab === 'email') list = `<div class="card list mlist">${(m.emails || []).map((x, i) => `<div class="li" data-k="e${i}" style="${(C.readMessages || []).includes(mailKey('e',x)) ? 'opacity:.65' : ''}"><div class="av">${initials(mailFrom(x))}</div><div class="grow"><div class="row sb"><span class="from">${esc(mailFrom(x))}</span><span class="muted sm">${fmtDate(x.date)}</span></div><b>${esc(fillNames(x.subject))}</b><span class="pv">${esc(mailPreview(x))}</span></div></div>`).join('') || '<div class="muted sm">Trống.</div>'}</div>`;
+  if (inboxTab === 'chat') list = `<div class="card list mlist">${(m.chats || []).map((x, i) => { const p = pInfo(x.playerId); return `<div class="li" data-k="c${i}" style="${(C.readMessages || []).includes(mailKey('c',x)) ? 'opacity:.65' : ''}">${p ? face(p) : '<div class="av">?</div>'}<div class="grow"><div class="row sb"><span class="from">${esc(nameOf(x.playerId))}</span><span class="muted sm">${fmtDate(x.date)}</span></div><span class="pv">${esc(fillNames(x.message))}</span></div></div>`; }).join('') || '<div class="muted sm">Trống.</div>'}</div>`;
+  if (inboxTab === 'social') list = (m.social || []).map((x) => { const a = socialAuthor(x); const cm = (x.comments || []).filter((c) => c.text && /CUSTOMCOMMENT/i.test(c.key || '')); return `<div class="card post"><div class="row">${a.av}<div class="grow"><b>${esc(a.name)} <span class="vf">✔</span></b><span class="muted sm">${esc(a.handle)} • ${x.date ? fmtDate(x.date) : 'Sắp diễn ra'}</span></div></div><div class="ptxt">${esc(fillNames(x.text))}</div>${cm.length ? `<div class="pcm">${cm.map((c, k) => `<div><b>@Fan${(x.id * 7 + k * 13) % 900 + 100}</b> ${esc(fillNames(c.text))}</div>`).join('')}</div>` : ''}</div>`; }).join('') || '<div class="card muted sm">Trống.</div>';
   $('p-inbox').innerHTML = `<div class="seg" id="ib-seg"><button data-t="email" class="${inboxTab === 'email' ? 'on' : ''}">Email CLB <small>${(m.emails || []).length}</small></button><button data-t="chat" class="${inboxTab === 'chat' ? 'on' : ''}">Tin nhắn <small>${(m.chats || []).length}</small></button><button data-t="social" class="${inboxTab === 'social' ? 'on' : ''}">Báo chí & MXH</button></div>
-    <div id="ib-list">${list}</div><div class="muted sm">Nội dung lấy từ save gần nhất trên PC (tiếng Anh như trong game).</div>`;
+    <button class="chip" id="ib-unread">${inboxUnread ? 'Tất cả' : 'Chưa đọc'}</button><div id="ib-list">${list}</div><span class="chip">Hộp thư từ save gốc</span>`;
   $('ib-seg').onclick = (e) => { const b = e.target.closest('button'); if (b) { inboxTab = b.dataset.t; renderInbox(); } };
+  $('ib-unread').onclick=()=>{inboxUnread=!inboxUnread;renderInbox();};
+  if(inboxUnread) $('ib-list').querySelectorAll('[data-k]').forEach(el=>{if(el.style.opacity)el.style.display='none';});
   $('ib-list').onclick = (e) => {
     const li = e.target.closest('[data-k]'); if (!li) return; const k = li.dataset.k; const i = Number(k.slice(1));
+    const message=(k[0]==='e'?m.emails:m.chats)?.[i];if(message){C.readMessages ||= [];const key=mailKey(k[0],message);if(!C.readMessages.includes(key))C.readMessages.push(key);persist();li.style.opacity='.65';}
     if (k[0] === 'e') { const x = m.emails[i]; openReader('Email CLB', `<div class="mhead"><div class="av">${initials(mailFrom(x))}</div><div class="grow"><b>${esc(mailFrom(x))}</b><span class="muted sm">${fmtDate(x.date)}</span></div></div><h3>${esc(fillNames(x.subject))}</h3><div class="mtext">${paras(x.body)}</div>`); }
     if (k[0] === 'c') {
       const x = m.chats[i]; const p = pInfo(x.playerId);
@@ -786,29 +765,23 @@ function renderInbox() {
 
 /* ---------- sync ---------- */
 async function renderSync() {
-  const j = E.buildJournal(C);
-  $('p-sync').innerHTML = `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Career đang chơi</div>
-      <div>Save gốc trên PC: <b>${esc(S.save?.name || '')}</b> <span class="muted sm">(${esc(S.save?.file || '')})</span></div>
-      <div>Ngày trên PC: <b>${fmtDate(S.date)}</b> → trên điện thoại: <b>${fmtDate(C.progress?.date || S.date)}</b></div>
-      <div>Chưa gửi: <b>${j.results.length}</b> kết quả trận, <b>${j.transfers.length}</b> giao dịch</div>
-      <button class="btn" id="sy-send" ${WRITEBACK_ON ? '' : 'disabled'}>Gửi tiến trình về PC</button>
-      <div class="muted sm">${WRITEBACK_ON ? 'PC (đang mở app Career Deck) sẽ ghi thành <b>save mới</b> khi FC 27 tắt; save cũ được giữ nguyên. Sau đó vào game Load Career bản mới nhất.' : '<b>Tạm tắt:</b> ghi tiến trình điện thoại vào save game đang được sửa (game chưa nhận đúng ngày và thống kê cầu thủ). Tiến trình vẫn lưu trên điện thoại.'}</div>
-      <div id="sy-status" class="muted sm">Đang xem trạng thái…</div>
-      <button class="btn ghost" id="sy-reload">Tải lại Career mới nhất từ PC</button></div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Chọn save trên PC</div>
-      <div class="muted sm">Chọn save Career muốn chơi tiếp. PC (đang mở app Career Deck) sẽ gửi save đó lên trong khoảng 1 phút và từ đó luôn dùng bản mới nhất của save cùng tên.</div>
-      <div class="list" id="sy-saves"><div class="muted sm">Đang tải danh sách…</div></div></div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Ngôn ngữ / Language</div><div class="seg" id="sy-lang"><button data-l="vi" class="${lang() === 'vi' ? 'on' : ''}">Tiếng Việt</button><button data-l="en" class="${lang() === 'en' ? 'on' : ''}">English</button></div></div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">GitHub</div>
-      <input id="sy-repo" value="${esc(repo())}"><input id="sy-tok" type="password" placeholder="github_pat_…" value="${esc(token())}"><button class="btn ghost" id="sy-save">Lưu</button>
-      <a class="muted sm" href="./index.html">← Về trang Career Deck chính</a></div>`;
-  $('sy-lang').onclick = (e) => { const b = e.target.closest('[data-l]'); if (b && b.dataset.l !== lang()) setLang(b.dataset.l); };
-  $('sy-send').onclick = sendJournal;
-  $('sy-reload').onclick = () => { if (confirm('Tải lại từ PC sẽ bỏ tiến trình chưa gửi trên điện thoại. Tiếp tục?')) load(true); };
-  $('sy-save').onclick = () => { localStorage.setItem('cd_gh_repo', $('sy-repo').value.trim() || DEFAULT_REPO); localStorage.setItem('cd_gh_token', $('sy-tok').value.trim()); toast('Đã lưu'); renderSync(); };
-  renderSaves();
-  const st = await readStatus();
-  if ($('sy-status')) $('sy-status').innerHTML = !st ? 'PC chưa báo trạng thái.' : st.state === 'applied' ? `✅ PC đã ghi save mới <b>${esc(st.newSave)}</b> (ngày ${fmtDate(st.date)}) lúc ${new Date(st.at).toLocaleString('vi-VN')}.` : st.state === 'waiting_game_closed' ? '⏳ PC đã nhận, đang chờ bạn tắt FC 27 để ghi save.' : `❌ PC báo lỗi: ${esc(st.error || '')}`;
+  const archives = await archiveList();
+  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v3.5.0</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  <div class="card stack"><b>Tùy chỉnh</b><label>Màu nhấn<select id="pref-accent"><option value="teal">Xanh ngọc</option><option value="blue">Xanh dương</option><option value="violet">Tím</option></select></label><label>Ngân sách Career (triệu €)<input id="pref-budget" type="number" min="0" max="10000" value="${C.progress.budget == null ? '' : C.progress.budget/1e6}"></label><button class="btn ghost" id="prefs-save">Lưu tùy chỉnh</button></div>
+  <div class="card stack"><b>Đội hình đã lưu</b><button class="btn ghost" id="preset-save">Lưu đội hình hiện tại</button>${Object.keys(C.presets || {}).map((k,i)=>`<button class="li task" data-preset="${i}">${esc(k)} ›</button>`).join('')}</div>
+  <div class="card stack"><b>Ngôn ngữ / Language</b><div class="seg" id="sy-lang"><button data-l="vi">Tiếng Việt</button><button data-l="en">English</button></div></div>
+  <a class="btn ghost mode-link" href="./index.html?mode=connected">Kết nối FC 27 ↗</a><button class="btn ghost" id="more-mail">Hộp thư</button>`;
+  $('more-mail').onclick=()=>go('inbox');
+  $('sy-lang').onclick=e=>{ const b=e.target.closest('[data-l]'); if(b) setLang(b.dataset.l); };
+  $('pref-accent').value=localStorage.getItem('cd_accent')||'teal';
+  $('prefs-save').onclick=()=>{ const raw=$('pref-budget').value; const n=Number(raw); if(raw!=='' && (!Number.isFinite(n)||n<0||n>10000)) {toast('Ngân sách không hợp lệ');return;} C.progress.budget=raw===''?null:Math.round(n*1e6); localStorage.setItem('cd_accent',$('pref-accent').value); applyTheme(); persist(); renderTop(); toast('Đã lưu'); };
+  $('backup-out').onclick=async()=>{ await flushCareer(); downloadJSON({format:'career-deck',version:1,career:C},'Career-Deck-'+C.progress.date+'.json'); };
+  $('backup-in').onclick=()=>$('backup-file').click();
+  $('backup-file').onchange=async e=>{try {const f=e.target.files[0];if(!f)return;if(f.size>30e6)throw Error('File quá lớn');const data=JSON.parse(await f.text());const next=validateCareer(data.career);await flushCareer();await kvSet('archive-'+Date.now(),JSON.stringify(C));C=next;S=C;persist();go('home');}catch(err){toast('Không nhập được: '+err.message);}};
+  $('branch-new').onclick=async()=>{if(!latestRemote){toast('Chưa có save PC mới');return;} await flushCareer(); await load(true);go('home');};
+  document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{try{const next=validateCareer(JSON.parse(await kvGet(b.dataset.archive)));await flushCareer();await kvSet('archive-'+Date.now(),JSON.stringify(C));C=next;S=C;persist();go('home');}catch(e){toast(e.message);}});
+  $('preset-save').onclick=()=>{const name=prompt('Tên đội hình');if(!name?.trim() || ['__proto__','constructor','prototype'].includes(name.trim()))return;C.presets ||= {};C.presets[name.trim().slice(0,60)]=structuredClone(C.lineup);persist();renderSync();};
+  document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{C.lineup=structuredClone(Object.values(C.presets)[Number(b.dataset.preset)]);lineupChanged();go('squad');});
 }
 
 async function readRepoJson(path) {
@@ -854,9 +827,9 @@ async function waitForSave(file, tries) {
 }
 
 /* ---------- shell ---------- */
-let sheetClose = null;
-function openSheet(html, onClose) { $('sheet').innerHTML = html; $('sheet-bg').classList.add('on'); sheetClose = onClose || null; }
-function closeSheet() { $('sheet-bg').classList.remove('on'); const f = sheetClose; sheetClose = null; f?.(); }
+let sheetClose = null; let sheetFocus = null;
+function openSheet(html, onClose) { sheetFocus = document.activeElement; $('sheet').innerHTML = html; $('sheet-bg').classList.add('on'); sheetClose = onClose || null; $('sheet').querySelector('button,input,select')?.focus(); }
+function closeSheet() { $('sheet-bg').classList.remove('on'); const f = sheetClose; sheetClose = null; f?.(); sheetFocus?.focus?.(); }
 $('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg') || e.target.closest('[data-close]')) closeSheet(); });
 function go(p) {
   page = p;
@@ -874,5 +847,34 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
 // app feel on iPhone: no double-tap / pinch zoom
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+applyTheme();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 initLang();
 load().catch((e) => { $('loading').textContent = 'Lỗi tải Career: ' + e.message; });
+
+function checkpoint() {
+  if(!M || M.finished) return;
+  // DOM nodes and derived Maps are intentionally excluded.
+  const { _els, _pos, _role, ...data }=M;
+  C.activeMatch=JSON.parse(JSON.stringify(data)); persist();
+}
+function stepDisplay() { $('mx-s').textContent=M.home.goals+' - '+M.away.goals; $('mx-m').textContent=M.minute+"′"; const h=Math.round(M.possession.home); $('mx-ph').style.width=h+'%';$('mx-ph').textContent=h+'%';$('mx-pa').style.width=(100-h)+'%';$('mx-pa').textContent=(100-h)+'%'; }
+document.addEventListener('visibilitychange',()=>{if(document.hidden && C){if(M && !M.finished){pause();checkpoint();}clearTimeout(saveTimer);flushCareer().catch(()=>{});}});
+function applyTheme() { document.documentElement.dataset.accent=localStorage.getItem('cd_accent')||'teal'; }
+function downloadJSON(value,name) {const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+function validateCareer(raw) {
+  const next=E.loadCareer(raw);
+  if(!next.save?.sha1 || !Array.isArray(next.players) || !Array.isArray(next.teams) || !Array.isArray(next.standings) || !Number.isInteger(next.progress.date) || !next.players.every(p=>Array.isArray(p)&&p.length>=8)) throw Error('Bản sao không hợp lệ');
+  return next;
+}
+async function archiveList() {
+  const db=await idb(); return new Promise((resolve,reject)=>{const req=db.transaction('kv').objectStore('kv').openCursor();const out=[];req.onsuccess=()=>{const c=req.result;if(!c){db.close();resolve(out.reverse());return;}if(String(c.key).startsWith('archive-')){try{const x=JSON.parse(c.value);out.push({key:c.key,name:x.save?.name||x.userTeamName,date:x.progress?.date});}catch{}}c.continue();};req.onerror=()=>reject(req.error);});
+}
+function comparePlayer(id) {
+  C.compareIds ||= []; if(!C.compareIds.includes(id)) C.compareIds.push(id); C.compareIds=C.compareIds.slice(-3); persist();
+  const ps=C.compareIds.map(pInfo).filter(Boolean);
+  openSheet(`<b>So sánh cầu thủ</b><div class="compare"><table><thead><tr><th></th>${ps.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${[['OVR',p=>p.ovr],['POT',p=>p.pot],['Tuổi',p=>p.age],['Vị trí',p=>p.pos],['Giá trị',p=>money(E.playerValue(p))]].map(([k,fn])=>`<tr><td>${k}</td>${ps.map(p=>`<td>${esc(fn(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="btn ghost" id="compare-clear">Xóa so sánh</button><button class="btn" data-close>Đóng</button>`);
+  $('compare-clear').onclick=()=>{C.compareIds=[];persist();closeSheet();};
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('sheet-bg').classList.contains('on')) closeSheet();});

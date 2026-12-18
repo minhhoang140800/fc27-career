@@ -1,3 +1,4 @@
+import { tickMotion } from './career-motion.js';
 ﻿const copy = value => JSON.parse(JSON.stringify(value));
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const caches = new WeakMap();
@@ -46,7 +47,7 @@ export function createCareer(state) {
   const { version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup } = state;
   const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages, stats: state.stats });
   career.base = { file: save.file, sha1: save.sha1 };
-  career.progress = { date, results: {}, transfers: [], budget: state.budget ?? 150000000, news: [] };
+  career.progress = { date, results: {}, transfers: [], budget: state.budget ?? null, news: [] };
   career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
   return career;
@@ -107,6 +108,9 @@ function tomorrow(date) {
 }
 
 export function advanceDay(career) {
+  const due = nextUserFixture(career);
+  if (due?.[3] === career.progress.date) return { date: career.progress.date, simulated: 0, userMatchToday: due };
+  for (const p of career.players) if (p[13] != null) p[13] = Math.min(100, p[13] + 9);
   const date = career.progress.date = tomorrow(career.progress.date);
   let simulated = 0;
   let userMatchToday = null;
@@ -131,19 +135,20 @@ export function advanceToNextMatch(career) {
 }
 
 function playerSnapshot(p) {
-  return { id: p[0], name: p[1], group: p[4], ovr: p[6] };
+  const fitness = p[13] ?? 100, morale = p[14] ?? 70;
+  return { id: p[0], name: p[1], group: p[4], fitness, morale, ovr: p[6] };
 }
 
 function makeSide(career, teamId) {
   const idx = indexes(career);
-  const roster = (idx.rosters.get(teamId) || []).slice().sort((a, b) => b[6] - a[6] || a[0] - b[0]);
+  const roster = (idx.rosters.get(teamId) || []).filter(p => !p[16]).slice().sort((a, b) => b[6] - a[6] || a[0] - b[0]);
   const user = teamId === career.userTeamId;
   const selected = [];
   const add = p => { if (p && !selected.includes(p) && selected.length < 11) selected.push(p); };
   if (user) {
     for (const slot of career.lineup?.slots || []) {
       const p = idx.players.get(slot.playerid);
-      if (p?.[2] === teamId) add(p);
+      if (p?.[2] === teamId && !p[16]) add(p);
     }
   }
   for (let i = 0; i < groups.length; i++) {
@@ -166,7 +171,7 @@ function makeSide(career, teamId) {
 function strength(side) {
   const averages = groups.map(group => {
     const players = side.lineup.filter(p => p.group === group);
-    return players.length ? players.reduce((sum, p) => sum + p.ovr, 0) / players.length : side.fallbackOvr - 12;
+    return players.length ? players.reduce((sum, p) => sum + p.ovr * (0.88 + (p.fitness ?? 100) * .0012) * (.97 + (p.morale ?? 70) * .00043), 0) / players.length : side.fallbackOvr - 12;
   });
   const [gk, def, mid, fwd] = averages;
   const missing = Math.max(0, 11 - side.lineup.length) * 2;
@@ -360,8 +365,23 @@ export function stepMinute(match) {
   const possession = clamp(50 + (home.midfield - away.midfield) * 1.4 + 3 + (random(match) - 0.5) * 18, 22, 78);
   match.possession.home = Math.round((match.possession.home * (match.minute - 1) + possession) / match.minute * 100) / 100;
   match.possession.away = Math.round((100 - match.possession.home) * 100) / 100;
-  shoot(match, match.home, match.away, home.attack, away.defense, 2.5, list);
-  shoot(match, match.away, match.home, away.attack, home.defense, -1.5, list);
+  if (match.motion) {
+    // Watched matches use actual spatial chances; fast-forward fills the same fixed ticks.
+    for(let n=match.motionTicks||0;n<24;n++) tickMotion(match.motion,.1,userSide(match)?.tactic||0);
+    match.motionTicks=0;
+    for(const item of match.motion.events.splice(0)) {
+      const side=item.user ? userSide(match) : (match.home.user ? match.away : match.home);
+      if(item.type==='shot') {side.shots++;side.xG+=item.xG;}
+      if(item.type==='goal') {side.goals++;adjust(side,item.playerId,.85);adjust(side,item.assistId,.5);}
+      if(item.type==='save') adjust(side,item.playerId,.08);
+      event(match,list,item.type,side,{...item,homeGoals:match.home.goals,awayGoals:match.away.goals});
+    }
+    const pt=match.motion.possessionTicks,total=pt.user+pt.other;
+    if(total) { const hp=(match.home.user?pt.user:pt.other)/total*100;match.possession={home:+hp.toFixed(2),away:+(100-hp).toFixed(2)}; }
+  } else {
+    shoot(match, match.home, match.away, home.attack, away.defense, 2.5, list);
+    shoot(match, match.away, match.home, away.attack, home.defense, -1.5, list);
+  }
   discipline(match, match.home, list);
   discipline(match, match.away, list);
   cpuSub(match, match.home, list);
@@ -421,6 +441,7 @@ export function finishMatch(career, match) {
   const result = { homeGoals: match.home.goals, awayGoals: match.away.goals };
   if (match.homePens != null) Object.assign(result, { homePens: match.homePens, awayPens: match.awayPens });
   result.players = playerLines(career, match);
+  for (const line of result.players) { const p = indexes(career).players.get(line[0]); if (p && p[13] != null) p[13] = Math.max(15, p[13] - line[2] * .22); }
   career.progress.results[f[0]] = result;
   if (isUser(career, f)) {
     (career.progress.recent ??= []).push({ home: f[7], away: f[8], date: f[3], comp: f[1], ...result });
@@ -480,6 +501,7 @@ function refreshLineup(career) {
 }
 
 export function bid(career, playerId, fee) {
+  if (career.progress.budget == null) return { rejected: true, reason: "Chưa thiết lập ngân sách Career" };
   const player = indexes(career).players.get(playerId);
   if (!player || player[2] === career.userTeamId || player[2] <= 0 || player[10] || !indexes(career).rosters.get(career.userTeamId)?.some(p => p[12] === player[12]) || !validMoney(fee) || fee > career.progress.budget) return { rejected: true };
   const value = playerValue(player);
@@ -510,13 +532,14 @@ export function acceptSellOffer(career, offer) {
       offer.fromTeamId !== career.userTeamId || offer.toTeamId === career.userTeamId ||
       !indexes(career).teams.has(offer.toTeamId) || !validMoney(offer.fee)) return { rejected: true };
   transfer(career, player, offer.toTeamId, offer.fee);
-  career.progress.budget += offer.fee;
+  career.progress.budget = (career.progress.budget ?? 0) + offer.fee;
   refreshLineup(career);
   return { accepted: true };
 }
 
 // Positive cashDelta is paid by the user; negative cashDelta is received.
 export function swapDeal(career, myPlayerId, theirPlayerId, cashDelta) {
+  if (career.progress.budget == null) return { rejected: true, reason: "Chưa thiết lập ngân sách Career" };
   const idx = indexes(career);
   const mine = idx.players.get(myPlayerId), theirs = idx.players.get(theirPlayerId);
   if (!mine || !theirs || mine[2] !== career.userTeamId || theirs[2] === career.userTeamId ||
@@ -549,3 +572,16 @@ export function buildJournal(career) {
 
 
 
+
+export function restoreMatch(data) {
+  const match = copy(data);
+  if (!match.home?.lineup || !match.away?.lineup || !Number.isInteger(match.minute)) throw new Error('Invalid match checkpoint');
+  for (const side of [match.home, match.away]) Object.defineProperties(side, {
+    onPitch: { get: () => side.lineup }, subsUsed: { get: () => side.substitutions }
+  });
+  Object.defineProperties(match, {
+    homeGoals: { get: () => match.home.goals }, awayGoals: { get: () => match.away.goals },
+    stats: { get: () => ({ shots: { home: match.home.shots, away: match.away.shots }, xg: { home: match.home.xG, away: match.away.xG } }) }
+  });
+  return match;
+}
