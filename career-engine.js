@@ -44,7 +44,7 @@ function indexes(career) {
 
 export function createCareer(state) {
   const { version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup } = state;
-  const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages });
+  const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages, stats: state.stats });
   career.base = { file: save.file, sha1: save.sha1 };
   career.progress = { date, results: {}, transfers: [], budget: state.budget ?? 150000000, news: [] };
   career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
