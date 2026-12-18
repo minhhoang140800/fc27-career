@@ -2,7 +2,8 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
 <meta name="theme-color" content="#0a0f17" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -18,8 +19,8 @@
   --nav:62px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-button,input,select{font:inherit;color:inherit}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}input,select,textarea{font-size:16px}
 button{cursor:pointer;border:0;background:none}
 .app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .top{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;background:#0d141f;border-bottom:1px solid var(--line)}
@@ -1000,6 +1001,68 @@ function renderSettings() {
   if (D) $('data-meta').innerHTML = `Dữ liệu: ${esc(D.raw.fileName || '')}<br>Cập nhật lúc ${esc(D.raw.updatedAt ? new Date(D.raw.updatedAt).toLocaleString('vi-VN') : '-')} • ${D.players.length.toLocaleString('vi-VN')} cầu thủ`;
 }
 
+/* ---------- phone progress (matches played / days advanced in career.html) ---------- */
+// career.html keeps its progress in IndexedDB on this phone. When it is ahead of the PC data,
+// show it here too: date, results of the user's fixtures, tables, next match.
+function readPhoneCareer() {
+  return new Promise((resolve) => {
+    try {
+      const r = indexedDB.open('career_deck_mobile', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = () => resolve(null);
+      r.onsuccess = () => {
+        try {
+          const g = r.result.transaction('kv').objectStore('kv').get('career');
+          g.onsuccess = () => resolve(g.result || null); g.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      };
+    } catch { resolve(null); }
+  });
+}
+async function applyPhoneProgress(D) {
+  const saved = await readPhoneCareer();
+  if (!saved) return null;
+  const E = await import('./career-engine.js');
+  const C = E.loadCareer(JSON.parse(saved));
+  const pDate = C.progress?.date;
+  const ymd = (t) => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+  const results = C.progress.results || {};
+  if (C.userTeamId !== D.user || !pDate || D.today == null || pDate < ymd(D.today)) return null;
+  if (pDate === ymd(D.today) && !Object.keys(results).length) return null;
+  const fxById = new Map(C.fixtures.map((f) => [f[0], f]));
+  let played = 0;
+  for (const [id, r] of Object.entries(results)) {
+    const f = fxById.get(Number(id)); if (!f) continue;
+    const mine = D.fixtures.find((x) => x.homeId === f[7] && x.awayId === f[8] && Number(x.dateNum) === f[3]);
+    if (!mine) continue;
+    Object.assign(mine, { homeScore: r.homeGoals, awayScore: r.awayGoals, played: true, phone: true });
+    played++;
+  }
+  const s = String(pDate);
+  D.raw.inGameDate = `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+  D.today = parseDMY(D.raw.inGameDate);
+  D.raw.nextFixture = null; // recomputed from the fixtures above
+  // Tables: recompute every table the user is in from the phone results
+  const oldRank = D.raw.tableRank || {};
+  const tableRank = {};
+  const tname = (id) => D.tMap.get(id)?.nm || C.teams.find((t) => t[0] === id)?.[1] || '';
+  D.tables = D.tables.map((t) => {
+    if (!t.stageId) return t;
+    const rows = E.table(C, t.stageId);
+    if (!rows.length) return t;
+    const out = rows.map((x) => ({ teamid: x[2], teamName: tname(x[2]), played: x[3] + x[4] + x[5], w: x[3], d: x[4], l: x[5], gf: x[6], ga: x[7], gd: x[6] - x[7], pts: x[8] }));
+    out.forEach((x, i) => {
+      const compId = (oldRank[x.teamid] || []).find((k) => k.stageId === t.stageId)?.compId || 0;
+      (tableRank[x.teamid] ||= []).push({ stageId: t.stageId, compId, comp: t.comp, rank: i + 1, of: out.length, pts: x.pts });
+    });
+    return { ...t, rows: out };
+  });
+  if (Object.keys(tableRank).length) D.raw.tableRank = tableRank;
+  const main = D.tables.find((t) => t.comp === D.standingsComp);
+  if (main) D.standings = main.rows;
+  return { played, date: pDate };
+}
+
 /* ---------- load ---------- */
 async function load() {
   $('loading').style.display = 'flex';
@@ -1008,10 +1071,11 @@ async function load() {
     const res = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     D = loadData(await res.json());
+    const phone = await applyPhoneProgress(D).catch(() => null);
     const club = D.tMap.get(D.user);
     const money = (v) => (v == null ? '' : v >= 1e6 ? ` • €${(v / 1e6).toFixed(1)}M` : ` • €${Math.round(v / 1e3)}K`);
     const age = D.raw.liveUpdatedAt ? Math.round((Date.now() - Date.parse(D.raw.liveUpdatedAt)) / 60000) : null;
-    const fresh = D.raw.dataSource === 'save' ? ` • theo save "${D.raw.saveName || ''}"` : age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
+    const fresh = phone ? ` • đã chơi tiếp trên điện thoại (${phone.played} trận)` : D.raw.dataSource === 'save' ? ` • theo save "${D.raw.saveName || ''}"` : age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
     $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}${money(D.raw.transferBudget)}${fresh}`;
     $('loading').style.display = 'none';
     $('sq-club').innerHTML = '';
@@ -1023,6 +1087,9 @@ async function load() {
 }
 
 /* ---------- events ---------- */
+// app feel on iPhone: no double-tap / pinch zoom
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
 $('back').addEventListener('click', () => go('hub'));
 $('reload').addEventListener('click', load);
