@@ -255,12 +255,20 @@ export function substitute(match, outId, inId) {
   return side ? replacePlayer(match, side, outId, inId, match.events) : false;
 }
 
+// Expected goals of a side over 90 minutes. Calibrated on real football: equal sides ~1.3 each,
+// a 15-point stronger side ~2.1 vs ~0.8; never above 3.2 (big wins stay rare, as in the game).
+function expectedGoals(attack, defense, advantage) {
+  return clamp(1.25 * Math.exp((attack - defense + advantage) / 32), 0.25, 3.2);
+}
+
 function shoot(match, side, opponent, attack, defense, advantage, list) {
-  const edge = attack - defense + advantage;
-  if (random(match) >= clamp(0.12 * Math.exp(edge / 36), 0.035, 0.34)) return;
+  const lambda = expectedGoals(attack, defense, advantage);
+  const shotsPerMatch = clamp(7 + lambda * 4, 7, 20);
+  if (random(match) >= shotsPerMatch / 90) return;
   const shooter = weighted(match, side.lineup, { GK: 0.02, DEF: 0.5, MID: 2.1, FWD: 4.4 });
   if (!shooter) return;
-  const xG = clamp((0.045 + random(match) * 0.15) * Math.exp(edge / 36), 0.025, 0.65);
+  // chance quality is skewed: many low-xG shots, a few big chances; mean = lambda / shots
+  const xG = clamp((lambda / shotsPerMatch) * -Math.log(1 - random(match) * 0.995), 0.01, 0.75);
   side.shots++;
   side.xG += xG;
   const goal = random(match) < xG;
@@ -349,7 +357,7 @@ export function stepMinute(match) {
   const possession = clamp(50 + (home.midfield - away.midfield) * 0.8 + 3, 28, 72);
   match.possession.home = Math.round((match.possession.home * (match.minute - 1) + possession) / match.minute * 100) / 100;
   match.possession.away = Math.round((100 - match.possession.home) * 100) / 100;
-  shoot(match, match.home, match.away, home.attack, away.defense, 2.8, list);
+  shoot(match, match.home, match.away, home.attack, away.defense, 2.5, list);
   shoot(match, match.away, match.home, away.attack, home.defense, -1.5, list);
   discipline(match, match.home, list);
   discipline(match, match.away, list);
