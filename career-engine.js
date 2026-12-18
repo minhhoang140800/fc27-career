@@ -365,8 +365,39 @@ export function stepMinute(match) {
       conclude(match, list);
     }
   }
-  if (!match.quick) match.events.push(...list);
+  match.events.push(...list); // kept for quick sims too: the season statistics are built from them
   return list;
+}
+
+// Position ids used by the save (players.preferredposition1)
+const POS_ID = { GK: 0, SW: 1, RWB: 2, RB: 3, RCB: 4, CB: 5, LCB: 6, LB: 7, LWB: 8, RDM: 9, CDM: 10, LDM: 11, RM: 12, RCM: 13, CM: 14, LCM: 15, LM: 16, RAM: 17, CAM: 18, LAM: 19, RF: 20, CF: 21, LF: 22, RW: 23, RS: 24, ST: 25, LS: 26, LW: 27 };
+
+// Per-player lines written into the save's season statistics:
+// [playerId, teamId, minutes, goals, assists, yellow, red, rating x10, cleanSheet 0/1, positionId]
+function playerLines(career, match) {
+  const idx = indexes(career);
+  const lines = [];
+  for (const side of [match.home, match.away]) {
+    const conceded = side === match.home ? match.away.goals : match.home.goals;
+    const end = match.duration;
+    const inAt = new Map(); const outAt = new Map();
+    for (const p of [...side.lineup, ...side.used]) if (!inAt.has(p.id)) inAt.set(p.id, 0);
+    for (const e of match.events) {
+      if (e.teamId !== side.teamId) continue;
+      if (e.type === 'sub') { inAt.set(e.inId, e.minute); outAt.set(e.outId, e.minute); }
+      if (e.type === 'red') outAt.set(e.playerId, e.minute);
+    }
+    const count = (type, key = 'playerId') => (id) => match.events.filter((e) => e.type === type && e.teamId === side.teamId && e[key] === id).length;
+    const goals = count('goal'), assists = count('goal', 'assistId'), yellows = count('yellow'), reds = count('red');
+    for (const [id, from] of inAt) {
+      const minutes = Math.max(1, Math.min(120, (outAt.get(id) ?? end) - from));
+      const p = idx.players.get(id);
+      const onPitchAllGame = from === 0 && !outAt.has(id);
+      lines.push([id, side.teamId, minutes, Math.min(7, goals(id)), assists(id), Math.min(2, yellows(id)), Math.min(1, reds(id)),
+        Math.round((side.ratings[id] ?? 6.5) * 10), conceded === 0 && onPitchAllGame ? 1 : 0, POS_ID[p?.[3]] ?? 14]);
+    }
+  }
+  return lines;
 }
 
 export function finishMatch(career, match) {
@@ -378,6 +409,7 @@ export function finishMatch(career, match) {
   }
   const result = { homeGoals: match.home.goals, awayGoals: match.away.goals };
   if (match.homePens != null) Object.assign(result, { homePens: match.homePens, awayPens: match.awayPens });
+  result.players = playerLines(career, match);
   career.progress.results[f[0]] = result;
   if (isUser(career, f)) {
     (career.progress.recent ??= []).push({ home: f[7], away: f[8], date: f[3], comp: f[1], ...result });
