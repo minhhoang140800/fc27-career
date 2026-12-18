@@ -1,0 +1,508 @@
+﻿const copy = value => JSON.parse(JSON.stringify(value));
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const caches = new WeakMap();
+const groups = ['GK', 'DEF', 'MID', 'FWD'];
+const quotas = [1, 4, 3, 3];
+
+function hash(value) {
+  let h = 2166136261;
+  for (const char of String(value)) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+// Mulberry32. The RNG state survives serialization.
+function random(holder) {
+  holder.seed = (holder.seed + 0x6D2B79F5) >>> 0;
+  let t = holder.seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function indexes(career) {
+  if (!caches.has(career)) {
+    const rosters = new Map();
+    for (const p of career.players) {
+      if (!rosters.has(p[2])) rosters.set(p[2], []);
+      rosters.get(p[2]).push(p);
+    }
+    const standingGroups = new Map();
+    for (const row of career.standings) {
+      standingGroups.set(row[1], (standingGroups.get(row[1]) || 0) + 1);
+    }
+    caches.set(career, {
+      rosters,
+      players: new Map(career.players.map(p => [p[0], p])),
+      teams: new Map(career.teams.map(t => [t[0], t])),
+      fixtures: new Map(career.fixtures.map(f => [f[0], f])),
+      standings: new Map(career.standings.map(s => [s[0], s])),
+      standingGroups,
+    });
+  }
+  return caches.get(career);
+}
+
+export function createCareer(state) {
+  const { version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup } = state;
+  const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages });
+  career.base = { file: save.file, sha1: save.sha1 };
+  career.progress = { date, results: {}, transfers: [], budget: state.budget ?? 150000000, news: [] };
+  career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
+  Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  return career;
+}
+
+export function loadCareer(json) {
+  const career = typeof json === 'string' ? JSON.parse(json) : copy(json);
+  if (!career.progress || !Array.isArray(career.fixtures)) throw new TypeError('Invalid career data');
+  Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  return career;
+}
+
+const isUser = (career, f) => f[7] === career.userTeamId || f[8] === career.userTeamId;
+const pending = (career, f) => f[11] === 0 && f[9] == null && f[10] == null &&
+  f[7] > 0 && f[8] > 0 && f[7] !== f[8] && !Object.hasOwn(career.progress.results, f[0]);
+const chronological = (a, b) => a[3] - b[3] || a[4] - b[4] || a[0] - b[0];
+
+export function nextUserFixture(career) {
+  return career.fixtures.filter(f => isUser(career, f) && pending(career, f) && f[3] >= career.progress.date)
+    .sort(chronological)[0] ?? null;
+}
+
+export function fixturesOn(career, date) {
+  return career.fixtures.filter(f => f[3] === Number(date)).sort(chronological).map(f => {
+    const result = career.progress.results[f[0]];
+    if (!result) return f.slice();
+    const row = f.slice();
+    row[9] = result.homeGoals;
+    row[10] = result.awayGoals;
+    row[11] = result.homePens == null ? 1 : 3;
+    return row;
+  });
+}
+
+export function table(career, groupId) {
+  const rows = career.standings.filter(s => s[1] === Number(groupId) && s[2] > 0).map(s => s.slice());
+  const byIndex = new Map(rows.map(s => [s[0], s]));
+  function add(index, gf, ga) {
+    const row = byIndex.get(index);
+    if (!row) return;
+    row[gf > ga ? 3 : gf === ga ? 4 : 5]++;
+    row[6] += gf;
+    row[7] += ga;
+    row[8] += gf > ga ? 3 : gf === ga ? 1 : 0;
+  }
+  for (const [id, r] of Object.entries(career.progress.results)) {
+    const f = indexes(career).fixtures.get(Number(id));
+    if (!f) continue;
+    add(f[5], r.homeGoals, r.awayGoals);
+    add(f[6], r.awayGoals, r.homeGoals);
+  }
+  return rows.sort((a, b) => b[8] - a[8] || (b[6] - b[7]) - (a[6] - a[7]) || b[6] - a[6] || a[2] - b[2]);
+}
+
+function tomorrow(date) {
+  const d = new Date(Date.UTC(Math.floor(date / 10000), Math.floor(date / 100) % 100 - 1, date % 100 + 1));
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+}
+
+export function advanceDay(career) {
+  const date = career.progress.date = tomorrow(career.progress.date);
+  let simulated = 0;
+  let userMatchToday = null;
+  for (const f of career.fixtures.filter(f => f[3] === date).sort(chronological)) {
+    if (!pending(career, f)) continue;
+    if (isUser(career, f)) userMatchToday ??= f;
+    else {
+      quickSim(career, f[0]);
+      simulated++;
+    }
+  }
+  return { date, simulated, userMatchToday };
+}
+
+export function advanceToNextMatch(career) {
+  for (let day = 0; day <= 60; day++) {
+    const fixture = nextUserFixture(career);
+    if (fixture?.[3] === career.progress.date) return fixture;
+    if (day < 60) advanceDay(career);
+  }
+  return null;
+}
+
+function playerSnapshot(p) {
+  return { id: p[0], name: p[1], group: p[4], ovr: p[6] };
+}
+
+function makeSide(career, teamId) {
+  const idx = indexes(career);
+  const roster = (idx.rosters.get(teamId) || []).slice().sort((a, b) => b[6] - a[6] || a[0] - b[0]);
+  const user = teamId === career.userTeamId;
+  const selected = [];
+  const add = p => { if (p && !selected.includes(p) && selected.length < 11) selected.push(p); };
+  if (user) {
+    for (const slot of career.lineup?.slots || []) {
+      const p = idx.players.get(slot.playerid);
+      if (p?.[2] === teamId) add(p);
+    }
+  }
+  for (let i = 0; i < groups.length; i++) {
+    const need = quotas[i] - selected.filter(p => p[4] === groups[i]).length;
+    for (const p of roster.filter(p => p[4] === groups[i] && !selected.includes(p)).slice(0, Math.max(0, need))) add(p);
+  }
+  for (const p of roster) add(p);
+  let bench = roster.filter(p => !selected.includes(p));
+  if (user && career.lineup?.subs?.length) {
+    const order = career.lineup.subs;
+    bench = order.map(id => bench.find(p => p[0] === id)).filter(Boolean);
+  }
+  const team = idx.teams.get(teamId);
+  return { teamId, name: team?.[1] ?? String(teamId), user, tactic: 0, lineup: selected.map(playerSnapshot),
+    bench: bench.map(playerSnapshot), used: [], substitutions: 0, goals: 0, shots: 0, xG: 0,
+    yellow: {}, ratings: Object.fromEntries(selected.map(p => [p[0], 6.5])),
+    fallbackOvr: team?.[3] || 65 };
+}
+
+function strength(side) {
+  const averages = groups.map(group => {
+    const players = side.lineup.filter(p => p.group === group);
+    return players.length ? players.reduce((sum, p) => sum + p.ovr, 0) / players.length : side.fallbackOvr - 12;
+  });
+  const [gk, def, mid, fwd] = averages;
+  const missing = Math.max(0, 11 - side.lineup.length) * 2;
+  return { attack: fwd * 0.55 + mid * 0.35 + def * 0.1 + side.tactic * 2.4 - missing,
+    defense: def * 0.55 + gk * 0.3 + mid * 0.15 - side.tactic * 2.1 - missing,
+    midfield: mid - missing + side.tactic * 1.5 };
+}
+
+function knockout(career, fixture) {
+  const idx = indexes(career);
+  const name = career.compNames?.[fixture[1]] || '';
+  const row = idx.standings.get(fixture[5]);
+  const groupSize = idx.standingGroups.get(row?.[1]);
+  if (/super\s*cup|supercopa|copa|\bcup\b/i.test(name) && !/champions league|asian elite/i.test(name)) return true;
+  if (/champions league|asian elite/i.test(name)) return groupSize <= 2;
+  if (/league|liga|serie|bundesliga|ligue|division/i.test(name)) return false;
+  return groupSize === 2;
+}
+
+export function startMatch(career, fixtureIndex, { userTactic = 0, seed } = {}) {
+  const f = indexes(career).fixtures.get(Number(fixtureIndex));
+  if (!f || !pending(career, f)) throw new Error('Fixture is not playable');
+  const match = { fixtureIndex: f[0], fixture: f.slice(), seed: (seed ?? hash([career.seed, f[0]].join(':'))) >>> 0,
+    minute: 0, duration: 90, finished: false, knockout: knockout(career, f),
+    home: makeSide(career, f[7]), away: makeSide(career, f[8]), events: [], possession: { home: 50, away: 50 }, motm: null };
+  match.userSide = match.away.user ? "away" : match.home.user ? "home" : null;
+  for (const side of [match.home, match.away]) {
+    Object.defineProperties(side, { onPitch: { get: () => side.lineup }, subsUsed: { get: () => side.substitutions } });
+  }
+  Object.defineProperties(match, {
+    homeGoals: { get: () => match.home.goals }, awayGoals: { get: () => match.away.goals },
+    stats: { get: () => ({ shots: { home: match.home.shots, away: match.away.shots }, xg: { home: match.home.xG, away: match.away.xG } }) },
+  });
+  setTactic(match, userTactic);
+  return match;
+}
+
+function userSide(match) {
+  return match.home.user ? match.home : match.away.user ? match.away : null;
+}
+
+export function setTactic(match, level) {
+  const side = userSide(match);
+  if (!side || match.finished || !Number.isInteger(level) || level < -2 || level > 2) return false;
+  side.tactic = level;
+  return true;
+}
+
+function adjust(side, id, amount) {
+  if (id != null) side.ratings[id] = clamp((side.ratings[id] ?? 6.5) + amount, 6, 10);
+}
+
+function event(match, list, type, side, fields = {}) {
+  const item = { minute: match.minute, type, teamId: side?.teamId ?? null, ...fields };
+  list.push(item);
+  return item;
+}
+
+function weighted(match, players, weights) {
+  if (!players.length) return null;
+  const values = players.map(p => (weights[p.group] ?? 1) * Math.max(1, p.ovr) ** 1.5);
+  let pick = random(match) * values.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < players.length; i++) {
+    pick -= values[i];
+    if (pick <= 0) return players[i];
+  }
+  return players.at(-1);
+}
+
+function replacePlayer(match, side, outId, inId, list) {
+  const position = side.lineup.findIndex(p => p.id === outId);
+  const reserve = side.bench.findIndex(p => p.id === inId);
+  if (match.finished || side.substitutions >= 5 || position < 0 || reserve < 0) return false;
+  const outgoing = side.lineup[position];
+  const incoming = side.bench.splice(reserve, 1)[0];
+  side.lineup[position] = incoming;
+  side.used.push(outgoing);
+  side.substitutions++;
+  side.ratings[inId] = 6.5;
+  event(match, list, 'sub', side, { outId, inId, outName: outgoing.name, inName: incoming.name });
+  return true;
+}
+
+export function substitute(match, outId, inId) {
+  const side = userSide(match);
+  return side ? replacePlayer(match, side, outId, inId, match.events) : false;
+}
+
+function shoot(match, side, opponent, attack, defense, advantage, list) {
+  const edge = attack - defense + advantage;
+  if (random(match) >= clamp(0.12 * Math.exp(edge / 36), 0.035, 0.34)) return;
+  const shooter = weighted(match, side.lineup, { GK: 0.02, DEF: 0.5, MID: 2.1, FWD: 4.4 });
+  if (!shooter) return;
+  const xG = clamp((0.045 + random(match) * 0.15) * Math.exp(edge / 36), 0.025, 0.65);
+  side.shots++;
+  side.xG += xG;
+  const goal = random(match) < xG;
+  const outcome = goal ? 'goal' : random(match) < 0.24 ? 'corner' : 'save';
+  event(match, list, 'shot', side, { playerId: shooter.id, playerName: shooter.name, xG: +xG.toFixed(3), outcome });
+  if (goal) {
+    side.goals++;
+    const assist = random(match) < 0.82 ? weighted(match, side.lineup.filter(p => p.id !== shooter.id), { GK: 0.05, DEF: 0.8, MID: 4, FWD: 2.4 }) : null;
+    adjust(side, shooter.id, 0.85);
+    adjust(side, assist?.id, 0.5);
+    event(match, list, 'goal', side, { playerId: shooter.id, playerName: shooter.name, assistId: assist?.id ?? null,
+      assistName: assist?.name ?? null, homeGoals: match.home.goals, awayGoals: match.away.goals });
+  } else if (outcome === 'corner') {
+    event(match, list, 'corner', side);
+  } else {
+    const keeper = opponent.lineup.find(p => p.group === 'GK');
+    adjust(opponent, keeper?.id, 0.09);
+    event(match, list, 'save', opponent, { playerId: keeper?.id ?? null, playerName: keeper?.name ?? null });
+  }
+}
+
+function discipline(match, side, list) {
+  if (random(match) >= 0.018 + Math.max(0, side.tactic) * 0.003) return;
+  const p = weighted(match, side.lineup, { GK: 0.1, DEF: 2, MID: 1.7, FWD: 0.8 });
+  if (!p) return;
+  const red = side.yellow[p.id] || random(match) < 0.025;
+  if (red) {
+    side.lineup = side.lineup.filter(player => player.id !== p.id);
+    side.used.push(p);
+    adjust(side, p.id, -0.7);
+    event(match, list, 'red', side, { playerId: p.id, playerName: p.name, secondYellow: Boolean(side.yellow[p.id]) });
+  } else {
+    side.yellow[p.id] = 1;
+    adjust(side, p.id, -0.15);
+    event(match, list, 'yellow', side, { playerId: p.id, playerName: p.name });
+  }
+}
+
+function cpuSub(match, side, list) {
+  if (side.user || match.minute < 60 || match.minute > 80 || match.minute % 5 !== 0 || random(match) > 0.72) return;
+  const candidates = side.lineup.filter(p => p.group !== 'GK' && side.bench.some(b => b.group === p.group));
+  const out = candidates.sort((a, b) => side.ratings[a.id] - side.ratings[b.id] || a.ovr - b.ovr)[0];
+  const incoming = out && side.bench.find(p => p.group === out.group);
+  if (incoming) replacePlayer(match, side, out.id, incoming.id, list);
+}
+
+function shootout(match, list) {
+  let home = 0, away = 0;
+  const chance = side => clamp(0.76 + (strength(side).attack - 75) * 0.003, 0.65, 0.9);
+  for (let round = 1; round <= 5; round++) {
+    home += Number(random(match) < chance(match.home));
+    if (home - away > 6 - round || away - home > 5 - round) break;
+    away += Number(random(match) < chance(match.away));
+    if (Math.abs(home - away) > 5 - round) break;
+  }
+  while (home === away) {
+    home += Number(random(match) < chance(match.home));
+    away += Number(random(match) < chance(match.away));
+  }
+  match.homePens = home;
+  match.awayPens = away;
+  event(match, list, 'penalties', null, { homePens: home, awayPens: away, home, away });
+}
+
+function conclude(match, list) {
+  match.finished = true;
+  const rated = [];
+  for (const side of [match.home, match.away]) {
+    for (const p of [...side.lineup, ...side.used]) {
+      adjust(side, p.id, side.goals > (side === match.home ? match.away.goals : match.home.goals) ? 0.25 : 0);
+      if (p.group === 'GK' && (side === match.home ? match.away.goals : match.home.goals) === 0) adjust(side, p.id, 0.35);
+      side.ratings[p.id] = +side.ratings[p.id].toFixed(1);
+      rated.push({ playerId: p.id, playerName: p.name, teamId: side.teamId, rating: side.ratings[p.id] });
+    }
+  }
+  match.motm = rated.sort((a, b) => b.rating - a.rating || a.playerId - b.playerId)[0] ?? null;
+  match.ratings = rated;
+  event(match, list, 'fulltime', null, { homeGoals: match.home.goals, awayGoals: match.away.goals });
+}
+
+export function stepMinute(match) {
+  if (match.finished) return [];
+  match.minute++;
+  const list = [];
+  const home = strength(match.home), away = strength(match.away);
+  const possession = clamp(50 + (home.midfield - away.midfield) * 0.8 + 3, 28, 72);
+  match.possession.home = Math.round((match.possession.home * (match.minute - 1) + possession) / match.minute * 100) / 100;
+  match.possession.away = Math.round((100 - match.possession.home) * 100) / 100;
+  shoot(match, match.home, match.away, home.attack, away.defense, 2.8, list);
+  shoot(match, match.away, match.home, away.attack, home.defense, -1.5, list);
+  discipline(match, match.home, list);
+  discipline(match, match.away, list);
+  cpuSub(match, match.home, list);
+  cpuSub(match, match.away, list);
+  if (match.minute === 45) event(match, list, 'halftime', null);
+  if (match.minute === match.duration) {
+    if (match.knockout && match.home.goals === match.away.goals && match.duration === 90) {
+      match.duration = 120;
+      event(match, list, 'extraTime', null);
+    } else {
+      if (match.knockout && match.home.goals === match.away.goals) shootout(match, list);
+      conclude(match, list);
+    }
+  }
+  if (!match.quick) match.events.push(...list);
+  return list;
+}
+
+export function finishMatch(career, match) {
+  const existing = career.progress.results[match.fixtureIndex];
+  if (existing) return existing;
+  const f = indexes(career).fixtures.get(match.fixtureIndex);
+  if (!f || !pending(career, f) || !match.finished || f[7] !== match.home.teamId || f[8] !== match.away.teamId) {
+    throw new Error('Match is not finished or does not belong to this career');
+  }
+  const result = { homeGoals: match.home.goals, awayGoals: match.away.goals };
+  if (match.homePens != null) Object.assign(result, { homePens: match.homePens, awayPens: match.awayPens });
+  career.progress.results[f[0]] = result;
+  if (isUser(career, f)) {
+    (career.progress.recent ??= []).push({ home: f[7], away: f[8], date: f[3], comp: f[1], ...result });
+  }
+  return result;
+}
+
+export function quickSim(career, fixtureIndex) {
+  const existing = career.progress.results[fixtureIndex];
+  if (existing) return existing;
+  const match = startMatch(career, fixtureIndex);
+  match.quick = true;
+  while (!match.finished) stepMinute(match);
+  return finishMatch(career, match);
+}
+
+export function playerValue(p) {
+  const age = p.age ?? p[5], ovr = p.ovr ?? p[6], potential = Math.max(0, (p.pot ?? p[7]) - ovr);
+  const ageFactor = age < 24 ? 1.12 : age <= 28 ? 1 : Math.max(0.15, 1 - (age - 28) * 0.095);
+  return Math.max(50000, Math.round(400000 * Math.exp((ovr - 60) * 0.17) * ageFactor * (1 + potential * 0.038) / 10000) * 10000);
+}
+
+const validMoney = fee => Number.isSafeInteger(fee) && fee >= 0;
+const squadSize = career => (indexes(career).rosters.get(career.userTeamId) || []).length;
+
+function transfer(career, player, toTeamId, fee) {
+  career.progress.transfers.push({ playerId: player[0], fromTeamId: player[2], toTeamId, fee });
+  player[2] = toTeamId;
+  caches.delete(career);
+}
+
+function refreshLineup(career) {
+  const roster = indexes(career).rosters.get(career.userTeamId) || [];
+  const ids = new Set(roster.map(p => p[0]));
+  const lineup = career.lineup;
+  if (!lineup) return;
+  const used = new Set();
+  for (const slot of lineup.slots || []) {
+    if (ids.has(slot.playerid) && !used.has(slot.playerid)) used.add(slot.playerid);
+    else slot.playerid = null;
+  }
+  const sorted = roster.slice().sort((a, b) => b[6] - a[6]);
+  for (const slot of lineup.slots || []) {
+    if (slot.playerid != null) continue;
+    const group = slot.posId === 0 ? 'GK' : slot.posId <= 8 ? 'DEF' : slot.posId <= 22 ? 'MID' : 'FWD';
+    const p = sorted.find(p => !used.has(p[0]) && p[4] === group) || sorted.find(p => !used.has(p[0]));
+    if (p) { slot.playerid = p[0]; used.add(p[0]); }
+  }
+  const benchSize = lineup.subs?.length ?? 7;
+  lineup.subs = (lineup.subs || []).filter(id => ids.has(id) && !used.has(id));
+  for (const id of lineup.subs) used.add(id);
+  for (const p of sorted) {
+    if (lineup.subs.length >= benchSize) break;
+    if (!used.has(p[0])) { lineup.subs.push(p[0]); used.add(p[0]); }
+  }
+  lineup.reserves = roster.filter(p => !used.has(p[0])).map(p => p[0]);
+}
+
+export function bid(career, playerId, fee) {
+  const player = indexes(career).players.get(playerId);
+  if (!player || player[2] === career.userTeamId || player[2] <= 0 || player[10] || !indexes(career).rosters.get(career.userTeamId)?.some(p => p[12] === player[12]) || !validMoney(fee) || fee > career.progress.budget) return { rejected: true };
+  const value = playerValue(player);
+  if (fee < value * 0.72) return { rejected: true };
+  if (fee < value) return { counter: value };
+  transfer(career, player, career.userTeamId, fee);
+  career.progress.budget -= fee;
+  refreshLineup(career);
+  return { accepted: true };
+}
+
+// Generate an offer without committing it; acceptance is a separate explicit action.
+export function sellOffer(career, playerId) {
+  const player = indexes(career).players.get(playerId);
+  if (!player || player[2] !== career.userTeamId || player[10] || squadSize(career) <= 16) return { rejected: true };
+  const idx = indexes(career);
+  const candidates = career.teams.filter(t => t[0] !== career.userTeamId && t[0] > 0 &&
+    Math.abs(t[3] - player[6]) <= 12 && (idx.rosters.get(t[0]) || []).some(p => p[12] === player[12]));
+  if (!candidates.length) return { rejected: true };
+  const team = candidates[Math.floor(random(career) * candidates.length)];
+  const fee = Math.round(playerValue(player) * (0.85 + random(career) * 0.35) / 10000) * 10000;
+  return { playerId, fromTeamId: career.userTeamId, toTeamId: team[0], teamId: team[0], teamName: team[1], fee };
+}
+
+export function acceptSellOffer(career, offer) {
+  const player = indexes(career).players.get(offer?.playerId);
+  if (!player || player[2] !== career.userTeamId || player[10] || squadSize(career) <= 16 ||
+      offer.fromTeamId !== career.userTeamId || offer.toTeamId === career.userTeamId ||
+      !indexes(career).teams.has(offer.toTeamId) || !validMoney(offer.fee)) return { rejected: true };
+  transfer(career, player, offer.toTeamId, offer.fee);
+  career.progress.budget += offer.fee;
+  refreshLineup(career);
+  return { accepted: true };
+}
+
+// Positive cashDelta is paid by the user; negative cashDelta is received.
+export function swapDeal(career, myPlayerId, theirPlayerId, cashDelta) {
+  const idx = indexes(career);
+  const mine = idx.players.get(myPlayerId), theirs = idx.players.get(theirPlayerId);
+  if (!mine || !theirs || mine[2] !== career.userTeamId || theirs[2] === career.userTeamId ||
+      theirs[2] <= 0 || mine[10] || theirs[10] || mine[12] !== theirs[12] ||
+      !Number.isSafeInteger(cashDelta) || cashDelta > career.progress.budget ||
+      squadSize(career) < 16 || playerValue(mine) + cashDelta < playerValue(theirs) * 0.95) return { rejected: true };
+  const other = theirs[2];
+  transfer(career, mine, other, Math.max(0, -cashDelta));
+  transfer(career, theirs, career.userTeamId, Math.max(0, cashDelta));
+  career.progress.budget -= cashDelta;
+  refreshLineup(career);
+  return { accepted: true };
+}
+
+let journalSequence = 0;
+export function buildJournal(career) {
+  const content = JSON.stringify([career.progress.date, career.progress.results, career.progress.transfers]);
+  const fingerprint = hash(content);
+  if (career.journal?.fingerprint !== fingerprint) {
+    const createdAt = new Date().toISOString();
+    career.journal = { fingerprint, createdAt, id: [createdAt, career.save.sha1, ++journalSequence, fingerprint].join("-") };
+  }
+  const { id, createdAt } = career.journal;
+  const { file, sha1 } = career.save;
+  return { version: 1, id, createdAt,
+    userTeamId: career.userTeamId, base: { file, sha1 }, date: career.progress.date,
+    results: Object.entries(career.progress.results).map(([fixture, result]) => ({ fixture: Number(fixture), ...result })),
+    transfers: copy(career.progress.transfers) };
+}
+
+
+
