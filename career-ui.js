@@ -34,11 +34,17 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(async ()
 
 /* ---------- state ---------- */
 let S = null; // career state from the PC
+let LIVE = null; // live game data (career-data.json): real date in the running game, transfer budget
+const WRITEBACK_ON = false; // PC side keeps writing phone progress into saves OFF until date + stats are verified
+const dmyToYmd = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? Number(m[3] + m[2] + m[1]) : null; };
 let C = null; // engine career (phone progress)
 let page = 'home';
 const P = () => C.players || S.players; // engine keeps its own copy (team changes)
 const playerRow = (id) => { const list = P(); return list.find ? list.find((p) => (Array.isArray(p) ? p[0] : p.id) === id) : null; };
-const pv = (p) => Array.isArray(p) ? { id: p[0], name: p[1], teamId: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7] } : p;
+const pv = (p) => Array.isArray(p) ? { id: p[0], name: p[1], teamId: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], fit: p[13] ?? null, mor: p[14] ?? null, form: p[15] ?? null, inj: p[16] === 1 } : p;
+const face = (p) => { const ini = esc(String(p.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()); return `<div class="face"><img alt="" loading="lazy" src="https://cdn.futwiz.com/assets/img/fc26/faces/${Number(p.id)}.png" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><span>${ini}</span></div>`; };
+const fitBar = (p) => p.fit == null ? '' : `<div class="fit"><i style="width:${p.fit}%;background:${p.fit >= 75 ? 'var(--ok)' : p.fit >= 50 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`;
+const mood = (p) => p.mor == null ? '' : `<span title="Tinh thần ${p.mor}">${p.mor >= 85 ? '😄' : p.mor >= 70 ? '🙂' : p.mor >= 55 ? '😐' : p.mor >= 35 ? '🙁' : '😠'}</span>`;
 const teamName = (id) => (S.teams.find((t) => t[0] === id) || [])[1] || `CLB ${id}`;
 const nameOf = (id) => { const p = playerRow(id); return p ? pv(p).name : `#${id}`; };
 const squad = (tid) => P().map(pv).filter((p) => p.teamId === tid).sort((a, b) => b.ovr - a.ovr);
@@ -75,6 +81,8 @@ async function load(forceRemote = false) {
     const r = await fetch('./data/career-state.json?t=' + Date.now(), { cache: 'no-store' });
     if (r.ok) remote = await r.json();
   } catch {}
+  try { const r = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); LIVE = { date: dmyToYmd(j.inGameDate), budget: j.transferBudget ?? null, at: j.liveUpdatedAt || j.updatedAt }; } } catch {}
+  if (remote && LIVE?.budget != null && remote.budget == null) remote.budget = LIVE.budget;
   const saved = await kvGet('career').catch(() => null);
   let local = null; try { local = saved ? E.loadCareer(JSON.parse(saved)) : null; } catch {}
   if (local && remote && local.base?.sha1 !== remote.save?.sha1 && !forceRemote) {
@@ -86,7 +94,12 @@ async function load(forceRemote = false) {
   else if (local) { C = local; S = local.state || remote; }
   if (!S) { $('loading').textContent = 'Chưa có dữ liệu Career. Mở app Career Deck trên PC (có save Career FC 27) để gửi lên.'; return; }
   $('loading').style.display = 'none';
-  go(page);
+  // buttons on the main page's next-match card: career.html?act=match | day
+  const act = new URLSearchParams(location.search).get('act');
+  history.replaceState(null, '', location.pathname);
+  go('home');
+  if (act === 'match') { const fx = E.advanceToNextMatch(C); persist(); if (fx) openMatch(fx[0]); }
+  if (act === 'day') document.getElementById('go-day')?.click();
 }
 
 /* ---------- header ---------- */
@@ -111,7 +124,11 @@ function rankLine(f, tid) {
 }
 function renderHome() {
   const f = E.nextUserFixture(C);
-  let html = '<div class="card match">';
+  let html = '';
+  if (LIVE?.date && S.date && LIVE.date !== S.date) {
+    html += `<div class="card" style="border-color:#854d0e;background:rgba(245,158,11,.1)"><b>Game trên PC đang ở ngày ${fmtDate(LIVE.date)}</b><div class="sm" style="margin-top:4px">Save đang chơi trên điện thoại ở ngày ${fmtDate(S.date)}. Lưu game trên PC rồi chọn đúng save ở tab Đồng bộ để chơi tiếp đúng chỗ.</div></div>`;
+  }
+  html += '<div class="card match">';
   if (f) {
     const left = Math.round((Date.UTC(Math.floor(f[3] / 1e4), Math.floor(f[3] / 100) % 100 - 1, f[3] % 100) - Date.UTC(Math.floor((C.progress?.date || S.date) / 1e4), Math.floor((C.progress?.date || S.date) / 100) % 100 - 1, (C.progress?.date || S.date) % 100)) / 864e5);
     html += `<div class="row sb"><span class="h2">Trận kế tiếp</span><span class="chip ok">${left <= 0 ? 'Hôm nay' : left === 1 ? 'Ngày mai' : 'Còn ' + left + ' ngày'}</span></div>
@@ -226,7 +243,7 @@ function openSubs() {
 function renderSquad() {
   const list = squad(S.userTeamId);
   $('p-squad').innerHTML = `<div class="card"><div class="row sb"><b>${esc(S.userTeamName)}</b><span class="muted sm">${list.length} cầu thủ • đội hình ${esc(S.lineup?.formation || '')}</span></div>
-    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}"><span class="pos">${esc(p.pos)}</span><div class="grow"><b>${esc(p.name)}</b><span class="muted sm">${p.age > 0 ? p.age + ' tuổi • ' : ''}Giá trị ${money(E.playerValue(p))}</span></div><span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>
+    <div class="list">${list.map((p) => `<div class="li" data-pid="${p.id}">${face(p)}<div class="grow"><b>${esc(p.name)}${p.inj ? ' <span style="color:var(--bad)">✚</span>' : ''}</b><span class="muted sm">${esc(p.pos)} • ${p.age > 0 ? p.age + ' tuổi • ' : ''}${money(E.playerValue(p))}${p.fit != null ? ' • thể lực ' + p.fit : ''}</span>${fitBar(p)}</div>${mood(p)}<span class="ovr">${p.ovr}</span></div>`).join('')}</div></div>
     <div class="muted sm">Sắp xếp đội hình chi tiết ở trang Đội hình của Career Deck (trang chính).</div>`;
   $('p-squad').onclick = (e) => { const li = e.target.closest('[data-pid]'); if (li) playerSheet(Number(li.dataset.pid)); };
 }
@@ -327,8 +344,8 @@ async function renderSync() {
       <div>Save gốc trên PC: <b>${esc(S.save?.name || '')}</b> <span class="muted sm">(${esc(S.save?.file || '')})</span></div>
       <div>Ngày trên PC: <b>${fmtDate(S.date)}</b> → trên điện thoại: <b>${fmtDate(C.progress?.date || S.date)}</b></div>
       <div>Chưa gửi: <b>${j.results.length}</b> kết quả trận, <b>${j.transfers.length}</b> giao dịch</div>
-      <button class="btn" id="sy-send">Gửi tiến trình về PC</button>
-      <div class="muted sm">PC (đang mở app Career Deck) sẽ ghi thành <b>save mới</b> khi FC 27 tắt; save cũ được giữ nguyên. Sau đó vào game Load Career bản mới nhất.</div>
+      <button class="btn" id="sy-send" ${WRITEBACK_ON ? '' : 'disabled'}>Gửi tiến trình về PC</button>
+      <div class="muted sm">${WRITEBACK_ON ? 'PC (đang mở app Career Deck) sẽ ghi thành <b>save mới</b> khi FC 27 tắt; save cũ được giữ nguyên. Sau đó vào game Load Career bản mới nhất.' : '<b>Tạm tắt:</b> ghi tiến trình điện thoại vào save game đang được sửa (game chưa nhận đúng ngày và thống kê cầu thủ). Tiến trình vẫn lưu trên điện thoại.'}</div>
       <div id="sy-status" class="muted sm">Đang xem trạng thái…</div>
       <button class="btn ghost" id="sy-reload">Tải lại Career mới nhất từ PC</button></div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="h2">Chọn save trên PC</div>
