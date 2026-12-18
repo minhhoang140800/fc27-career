@@ -1,3 +1,4 @@
+import {initialBudgetState} from './career-budget.js';
 import { seasonYear, discoverLeagues, generateSeason, seasonStats } from './career-season.js';
 import { createMotion, tickMotion } from './career-motion.js';
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -48,7 +49,9 @@ export function createCareer(state) {
   const { version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup } = state;
   const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages, stats: state.stats });
   career.base = { file: save.file, sha1: save.sha1 };
-  career.progress = { date, results: {}, transfers: [], budget: state.budget ?? null, news: [] };
+  const initial=initialBudgetState(state);
+  career.budgetOrigin=initial.origin;
+  career.progress = { date, results: {}, transfers: [], budget: initial.budget, news: [] };
   career.season = {year:seasonYear(career)};
   career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
   Object.defineProperty(career, "state", { get: () => career, configurable: true });

@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#0a0f17" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Career Deck" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="icon" type="image/png" href="icon-192.png" />
+<title>Career Deck</title>
+<style>
+:root{
+  --bg:#0a0f17;--panel:#121a26;--panel2:#18222f;--line:rgba(148,163,184,.14);--tx:#eef2f7;--mt:#8d9bb0;
+  --ac:#2dd4bf;--ac2:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--gk:#f5b942;--def:#60a5fa;--mid:#34d399;--fwd:#f87171;
+  --nav:62px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}input,select,textarea{font-size:16px}
+button{cursor:pointer;border:0;background:none}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;background:#0d141f;border-bottom:1px solid var(--line)}
+.top .back{width:40px;height:40px;border-radius:10px;font-size:20px;display:none;align-items:center;justify-content:center;background:var(--panel2)}
+.top .back.on{display:flex}
+.top h1{font-size:16px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top small{display:block;font-size:11.5px;color:var(--mt);font-weight:500}
+.iconbtn{min-width:44px;height:40px;padding:0 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;font-size:13px}
+.view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px calc(var(--nav) + 16px + env(safe-area-inset-bottom))}
+.page{display:none;flex-direction:column;gap:12px;animation:fade .16s ease}
+.page.on{display:flex}
+@keyframes fade{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;align-items:center;gap:8px}
+.sb{justify-content:space-between}
+.muted{color:var(--mt)}
+.sm{font-size:12px}
+.h2{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mt)}
+.empty{padding:18px;text-align:center;color:var(--mt)}
+.btn{min-height:44px;padding:0 14px;border-radius:11px;background:var(--ac);color:#04221d;font-weight:800}
+.btn.ghost{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.btn.danger{background:#3b1616;color:#fecaca;border:1px solid #7f1d1d}
+.btn:disabled{opacity:.45}
+input[type=text],input[type=password],input[type=search],select{min-height:44px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:0 12px;outline:none;width:100%}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip{flex:0 0 auto;min-height:38px;padding:0 14px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--mt);font-weight:700;font-size:13px}
+.chip.on{background:rgba(45,212,191,.16);border-color:var(--ac);color:var(--ac)}
+.pos{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:22px;padding:0 5px;border-radius:6px;font-size:11px;font-weight:800;background:rgba(148,163,184,.14)}
+.pos.GK{color:var(--gk)}.pos.DEF{color:var(--def)}.pos.MID{color:var(--mid)}.pos.FWD{color:var(--fwd)}
+.ovr{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:24px;border-radius:7px;font-weight:800;font-size:13px;background:#223044}
+.ovr.t1{background:#4c1d95;color:#ede9fe}.ovr.t2{background:#5b4a12;color:#fde68a}.ovr.t3{background:#334155;color:#e2e8f0}.ovr.t4{background:#43281a;color:#fed7aa}
+
+/* Hub */
+.club{display:flex;gap:12px;align-items:center}
+.crest{flex:0 0 auto;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;border:2px solid rgba(255,255,255,.25)}
+.crest.s{width:40px;height:40px;font-size:12.5px}
+.club h2{font-size:19px;font-weight:900}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi{background:var(--panel2);border-radius:10px;padding:8px}
+.kpi b{display:block;font-size:17px}
+.kpi span{font-size:11px;color:var(--mt)}
+.match{background:linear-gradient(150deg,rgba(45,212,191,.16),var(--panel) 55%);border-color:rgba(45,212,191,.35)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;text-align:center;margin-top:10px}
+.vs .t{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800}
+.vs .t small{font-weight:600;color:var(--mt)}
+.vs .mid{font-weight:900;color:var(--mt)}
+.form{display:flex;gap:6px;margin-top:10px}
+.form span{flex:1;text-align:center;border-radius:8px;padding:6px 0;font-weight:800;font-size:12px}
+.form .W{background:rgba(34,197,94,.18);color:#86efac}.form .D{background:rgba(245,158,11,.18);color:#fcd34d}.form .L{background:rgba(239,68,68,.18);color:#fca5a5}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;min-height:96px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.tile:active{transform:scale(.98)}
+.tile b{font-size:15px}
+.tile .meta{font-size:12px;color:var(--mt)}
+.tile .ic{position:absolute;right:10px;bottom:6px;font-size:30px;opacity:.35}
+.tile.wide{grid-column:span 2}
+.mini{position:relative;height:62px;border-radius:9px;background:#1b4d34;margin:8px 0 4px;border:1px solid rgba(255,255,255,.12)}
+.mini i{position:absolute;width:8px;height:8px;border-radius:50%;background:#e2f5ea;transform:translate(-50%,-50%)}
+
+/* Squad */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar select{flex:1;min-width:120px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{flex:1;min-height:38px;border-radius:9px;font-weight:700;font-size:13px;color:var(--mt)}
+.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 0 rgba(255,255,255,.05)}
+.banner{border-radius:11px;padding:9px 11px;font-size:12.5px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:#fde68a}
+.banner.info{background:rgba(34,211,238,.1);border-color:rgba(34,211,238,.3);color:#a5f3fc}
+.squadwrap{display:flex;flex-direction:column;gap:12px}
+.pitch{position:relative;width:100%;aspect-ratio:68/92;max-height:78vh;margin:0 auto;border-radius:14px;overflow:hidden;
+  background:repeating-linear-gradient(180deg,#1c5c3d 0 10%,#1a5537 10% 20%);border:1px solid rgba(255,255,255,.18)}
+.pitch .ln{position:absolute;border:2px solid rgba(255,255,255,.18);pointer-events:none}
+.slot{position:absolute;transform:translate(-50%,-50%);width:74px;display:flex;flex-direction:column;align-items:center;gap:2px;touch-action:none;user-select:none;-webkit-user-select:none;z-index:2}
+.dot{width:44px;height:44px;border-radius:50%;background:#0c1420;border:3px solid var(--ok);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.slot.fit-mid .dot{border-color:var(--warn)}.slot.fit-bad .dot{border-color:var(--bad)}
+.slot.emptyslot .dot{border-style:dashed;border-color:rgba(255,255,255,.4);color:var(--mt)}
+.slot .nm{max-width:74px;font-size:11px;font-weight:800;background:rgba(6,10,16,.82);padding:1px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .ps{font-size:10px;font-weight:800;color:#a7f3d0;text-shadow:0 1px 2px #000}
+.slot .chg{position:absolute;top:-2px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--ac2);border:2px solid #0c1420}
+.sel .dot,.prow.sel{outline:3px solid var(--ac2);outline-offset:2px}
+.drop-hi .dot,.prow.drop-hi,.zone.drop-hi{outline:3px dashed var(--ac);outline-offset:2px}
+.zone{border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:8px}
+.zone .zh{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
+.zone .zh b{font-size:14px}
+.prow{display:flex;align-items:center;gap:9px;min-height:52px;padding:6px 6px;border-radius:10px;user-select:none;-webkit-user-select:none}
+.prow+.prow{border-top:1px solid rgba(148,163,184,.07)}
+.prow .grip{width:34px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--mt);font-size:18px;touch-action:none;border-radius:8px;background:rgba(148,163,184,.07)}
+.prow .info{flex:1;min-width:0}
+.prow .info b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .info span{font-size:11.5px;color:var(--mt)}
+.prow .tag{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(34,211,238,.14);color:#a5f3fc}
+.prow .tag.w{background:rgba(245,158,11,.15);color:#fcd34d}
+.dragghost{position:fixed;z-index:80;pointer-events:none;transform:translate(-50%,-60%);padding:8px 12px;border-radius:12px;background:#0f1724;border:2px solid var(--ac);font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.6);white-space:nowrap}
+.actionbar{position:fixed;left:10px;right:10px;bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom));z-index:40;display:none;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-radius:14px;background:#0f1724;border:1px solid var(--ac);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.actionbar.on{display:flex}
+.actionbar span{flex:1;font-size:13px}
+.sumgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+/* Lists */
+.list .li{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,.07)}
+.list .li:last-child{border-bottom:0}
+.list .li .grow{flex:1;min-width:0}
+.list .li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .li span{font-size:12px;color:var(--mt)}
+.fx{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.fx .tm{font-weight:700;font-size:13px}
+.fx .sc{min-width:64px;font-weight:900;font-size:16px}
+.fx.me .tm.u{color:var(--ac)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--mt);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:9px 6px;border-bottom:1px solid rgba(148,163,184,.07);font-size:13px}
+tr.me td{background:rgba(45,212,191,.12);font-weight:800}
+.num{text-align:right}
+
+/* Sheet */
+.sheet-bg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{width:100%;max-width:560px;max-height:82dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;border:1px solid var(--line);padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:up .18s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div{background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
+.stats b{display:block;font-size:16px}
+.stats span{font-size:11px;color:var(--mt)}
+
+/* Nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:#0d141f;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;height:var(--nav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mt);font-size:11px;font-weight:700}
+.nav button i{font-style:normal;font-size:20px;line-height:1}
+.nav button.on{color:var(--ac)}
+.toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99;max-width:92vw;padding:9px 14px;border-radius:12px;background:#0f1724;border:1px solid var(--ac);font-weight:700;font-size:13px;text-align:center}
+.loading{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 0;color:var(--mt)}
+.spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ac);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.crest{position:relative;overflow:hidden}
+.crest img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain}
+.crest.img{background:none!important;border-color:transparent}
+.crest.img span{display:none}
+.crest.xs{width:26px;height:26px;font-size:9px;border-width:1px}
+.hubxi{display:block;width:100%;text-align:left}
+.hpitch{position:relative;width:100%;aspect-ratio:68/84;margin:10px 0 6px;border-radius:12px;overflow:hidden;background:repeating-linear-gradient(180deg,#1c5c3d 0 10%,#1a5537 10% 20%);border:1px solid rgba(255,255,255,.16)}
+.hpitch .ln{position:absolute;border:2px solid rgba(255,255,255,.16)}
+.htok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:70px}
+.htok b{width:34px;height:34px;border-radius:50%;background:#0c1420;border:2px solid var(--ac);display:flex;align-items:center;justify-content:center;font-size:13px}
+.htok span{max-width:70px;font-size:10.5px;font-weight:800;background:rgba(6,10,16,.8);padding:1px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:0}
+.carousel::-webkit-scrollbar{display:none}
+.cpage{flex:0 0 100%;scroll-snap-align:start;padding:0 2px}
+.cpage td{padding:7px 4px}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.dots i{width:7px;height:7px;border-radius:4px;background:rgba(148,163,184,.35);transition:width .15s}
+.dots i.on{background:var(--ac);width:18px}
+.st{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:6px;font-size:13px;font-weight:900;background:rgba(148,163,184,.12)}
+.st.f1{color:#f87171}.st.f2{color:#fb923c}.st.f3{color:#cbd5e1}.st.f4{color:#86efac}.st.f5{color:#22c55e}
+.st.inj{color:#f87171;background:rgba(239,68,68,.16)}
+.st.yel{min-width:15px;height:19px;background:#facc15;color:#1a1a1a;font-size:11px}
+.st.red{min-width:15px;height:19px;background:#ef4444;color:#fff;font-size:11px}
+.prow{-webkit-touch-callout:none}
+.prow.hold{background:rgba(45,212,191,.14)}
+.savebar{position:fixed;left:10px;right:10px;bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom));z-index:41;display:none;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-radius:14px;background:#0f1d1b;border:1px solid var(--ac);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.savebar.on{display:flex}
+.savebar span{flex:1;min-width:0;font-size:13px;font-weight:700}
+.savebar .btn{flex:0 0 auto;white-space:nowrap;padding:0 12px}
+.face{position:relative;width:46px;height:46px;border-radius:50%;background:#1d2a3b;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;font-size:11px;font-weight:800;color:var(--mt);flex:0 0 auto}
+.face img{width:100%;height:100%;object-fit:cover;object-position:top}
+.face.has-img span{display:none}
+.slot .face{width:50px;height:50px;border:3px solid var(--ok);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.slot.fit-mid .face{border-color:var(--warn)}.slot.fit-bad .face{border-color:var(--bad)}
+.slot .ov{position:absolute;top:-4px;left:4px;min-width:24px;height:18px;border-radius:6px;background:#0c1420;border:1px solid rgba(255,255,255,.25);font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.cond{display:flex;gap:2px;width:44px;height:4px;margin-top:2px}.cond i{flex:1;border-radius:2px;background:rgba(255,255,255,.18)}
+.cond.lv3 i:nth-child(-n+3),.cond.lv2 i:nth-child(-n+2),.cond.lv1 i:nth-child(-n+1){background:var(--ok)}
+.cond.lv2 i:nth-child(-n+2){background:var(--warn)}.cond.lv1 i:nth-child(1){background:var(--bad)}
+.prow .face{width:38px;height:38px}
+.mood{font-size:15px}
+.hub-table td,.hub-table th{padding:7px 4px;font-size:12.5px;white-space:nowrap}
+.hub-table td:first-child{white-space:normal}
+.playrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.playrow a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;font-weight:800;text-decoration:none}
+.playrow a.go{background:var(--ac);color:#04221d}.playrow a.day{background:var(--panel2);color:var(--tx);border:1px solid var(--line)}
+.bracket .rnd{margin-top:10px}.bracket .rnd>b{display:block;font-size:12px;color:var(--mt);text-transform:uppercase;margin-bottom:4px}
+@media (orientation:landscape) and (min-width:700px){
+  .squadwrap{flex-direction:row;align-items:flex-start}
+  .squadwrap .pitch{flex:0 0 46%;max-height:none}
+  .squadwrap .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .tiles{grid-template-columns:repeat(4,1fr)}
+}
+@media (min-width:900px){.view{max-width:1100px;margin:0 auto;width:100%}}
+/* home-screen app (see script in <head>) */
+html.ios-sa .app{bottom:auto;height:var(--app-h,100%);padding-top:0}
+html.ios-sa .top{padding-top:calc(env(safe-area-inset-top) + 26px)}
+html.ios-sa .nav{position:relative;flex:0 0 auto}
+html.ios-sa .view{padding-bottom:16px}
+html.ios-sa .sheet-bg{bottom:auto;height:var(--app-h,100%)}
+html.ios-sa .toast{top:calc(90px + env(safe-area-inset-top))}
+html.ios-sa .actionbar,html.ios-sa .savebar{bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom) - var(--sa-gap,0px))}
+</style>
+<script>
+/* iOS 26 home-screen app: the fixed viewport ends one status-bar height above the screen bottom (gap under the menu)
+   and iOS blurs the strip under the status bar. Stretch the app to the real screen and push the header below the blur. */
+(function(){var sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(!sa)return;
+var d=document.documentElement;d.classList.add('ios-sa');
+function fit(){if(!document.body)return;var p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.appendChild(p);var st=p.offsetHeight;p.remove();
+var h=window.innerHeight,g=0;if(st>0&&/iPhone|iPad|iPod/.test(navigator.userAgent)){var full=h>window.innerWidth?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);if(full>h&&full-h<140){g=full-h;h=full;}}
+d.style.setProperty('--app-h',h+'px');d.style.setProperty('--sa-gap',g+'px');}
+document.addEventListener('DOMContentLoaded',fit);window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,350);});})();
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <button class="back" id="back" aria-label="Quay lại">‹</button>
+    <h1 id="title">Career Deck<small id="subtitle">Đang tải…</small></h1>
+    <button class="iconbtn" id="reload" aria-label="Tải lại">↻</button>
+  </header>
+
+  <main class="view" id="view">
+    <div class="loading" id="loading"><div class="spin"></div><div>Đang tải dữ liệu Career…</div></div>
+
+    <!-- HUB -->
+    <section class="page" id="p-hub"><a class="btn" href="./career.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Career song song ↗</a>
+      <div class="card match" id="hub-match"></div>
+      <button class="card hubxi" id="hub-xi"></button>
+      <div class="card" id="hub-tables"></div>
+      <div class="tiles" id="hub-tiles"></div>
+      <div class="card" id="hub-club-card"></div>
+    </section>
+
+    <!-- SQUAD -->
+    <section class="page" id="p-squad">
+      <div class="toolbar">
+        <select id="sq-club" aria-label="CLB"></select>
+        <select id="sq-sheet" aria-label="Đội hình đã lưu"></select>
+      </div>
+      <div class="seg" id="sq-view"><button data-v="sheet" class="on">Team sheet</button><button data-v="hub">Squad hub</button></div>
+      <div id="sq-banner"></div>
+      <div class="card" id="sq-hub" style="display:none;padding:4px 6px;overflow-x:auto"></div>
+      <div class="squadwrap" id="sq-sheetwrap">
+        <div class="pitch" id="pitch"></div>
+        <div class="side">
+          <div class="zone" data-zone="subs" id="z-subs"></div>
+          <div class="zone" data-zone="res" id="z-res"></div>
+          <div class="zone" id="z-loan"></div>
+        </div>
+      </div>
+      <div class="sumgrid" id="sq-sum"></div>
+      <div class="muted sm">Chạm 1 cầu thủ rồi chạm chỗ muốn đổi, hoặc giữ tên cầu thủ rồi kéo. Trên sân kéo được ngay.</div>
+    </section>
+
+    <!-- FIXTURES -->
+    <section class="page" id="p-fixtures">
+      <div class="seg" id="fx-mode">
+        <button data-m="next" class="on">Sắp tới</button>
+        <button data-m="done">Kết quả</button>
+        <button data-m="table">BXH</button>
+      </div>
+      <div id="fx-body"></div>
+    </section>
+
+    <!-- CONTRACTS -->
+    <section class="page" id="p-contracts">
+      <div class="banner info">Cầu thủ của CLB bạn, sắp xếp theo năm hết hợp đồng. Chạm để gia hạn.</div>
+      <div class="card list" id="ct-list"></div>
+    </section>
+
+    <!-- LOANS -->
+    <section class="page" id="p-loans">
+      <div class="seg" id="ln-mode"><button data-m="out" class="on">Đang cho mượn</button><button data-m="in">Đang mượn về</button></div>
+      <div class="card list" id="ln-list"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="page" id="p-stats">
+      <div class="seg" id="st-mode"><button data-m="goals" class="on">Bàn thắng</button><button data-m="assists">Kiến tạo</button><button data-m="apps">Số trận</button><button data-m="avg">Điểm TB</button></div>
+      <div class="card list" id="st-list"></div>
+    </section>
+
+    <!-- MARKET -->
+    <section class="page" id="p-market">
+      <input type="search" id="mk-q" placeholder="Tìm cầu thủ hoặc CLB…" />
+      <div class="chips" id="mk-chips">
+        <button class="chip on" data-f="wk">Wonderkids</button>
+        <button class="chip" data-f="pot">POT 88+</button>
+        <button class="chip" data-f="fa">Tự do</button>
+        <button class="chip" data-f="exp">Hết HĐ năm nay</button>
+        <button class="chip" data-f="all">Tất cả</button>
+      </div>
+      <div class="toolbar">
+        <select id="mk-pos"><option value="ALL">Mọi vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select>
+        <select id="mk-gender"><option value="M">Nam</option><option value="F">Nữ</option><option value="ALL">Nam + Nữ</option></select>
+        <select id="mk-sort"><option value="pot">Xếp theo POT</option><option value="ovr">Xếp theo OVR</option><option value="age">Trẻ nhất</option></select>
+      </div>
+      <div class="card list" id="mk-list"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="p-settings">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="h2">Save Career đang chơi</div>
+        <div class="muted sm">Chạm save muốn chơi trên điện thoại. PC gửi save đó lên trong khoảng 1 phút.</div>
+        <div class="list" id="save-list"><div class="muted sm">Đang tải…</div></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="h2">Gửi lệnh về game (GitHub)</div>
+        <input type="text" id="gh-repo" placeholder="owner/repo" autocomplete="off" />
+        <input type="password" id="gh-tok" placeholder="github_pat_…" autocomplete="off" />
+        <button class="btn" id="gh-save">Lưu</button>
+        <div class="muted sm">Token chỉ lưu trên điện thoại này. Nên dùng token chỉ có quyền ghi vào đúng repo này.</div>
+      </div>
+      <div class="card">
+        <div class="row sb"><div class="h2">Lệnh đang chờ</div><button class="btn ghost" id="q-send" style="min-height:38px">Gửi lại</button></div>
+        <div class="list" id="q-list"></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="h2">Thể lực / tinh thần (thử nghiệm)</div>
+        <div class="muted sm">Game chưa có cách đọc sẵn thể lực, tinh thần. Nút này nhờ script dò vùng nhớ game một lần để tìm ra (nên lưu game trước khi dùng).</div>
+        <button class="btn ghost" id="discover">Gửi lệnh dò chỉ số</button>
+      </div>
+      <div class="card muted sm" id="data-meta"></div>
+    </section>
+  </main>
+
+  <nav class="nav" id="nav">
+    <button data-go="hub" class="on"><i>⌂</i>CLB</button>
+    <button data-go="squad"><i>▦</i>Đội hình</button>
+    <button data-go="fixtures"><i>◷</i>Lịch đấu</button>
+    <button data-go="market"><i>⇄</i>Thị trường</button>
+    <button data-go="settings"><i>⚙</i>Cài đặt</button>
+  </nav>
+</div>
+
+<div class="savebar" id="sq-save"><span>Đã đổi đội hình</span><button class="btn ghost" id="sq-undo" style="min-height:38px">Hoàn tác</button><button class="btn" id="sq-commit" style="min-height:38px">Lưu vào game</button></div>
+<div class="actionbar" id="actionbar"><span id="ab-text"></span><button class="btn ghost" id="ab-info" style="min-height:38px">Chi tiết</button><button class="btn ghost" id="ab-cancel" style="min-height:38px">Huỷ</button></div>
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEFAULT_REPO = 'minhhoang140800/fc27-career';
+const GROUP = { GK: 'GK', SW: 'DEF', RWB: 'DEF', RB: 'DEF', RCB: 'DEF', CB: 'DEF', LCB: 'DEF', LB: 'DEF', LWB: 'DEF', RDM: 'MID', CDM: 'MID', LDM: 'MID', RM: 'MID', RCM: 'MID', CM: 'MID', LCM: 'MID', LM: 'MID', RAM: 'MID', CAM: 'MID', LAM: 'MID', RF: 'FWD', CF: 'FWD', LF: 'FWD', RW: 'FWD', RS: 'FWD', ST: 'FWD', LS: 'FWD', LW: 'FWD' };
+// Positions that play the same role (LCB = CB, RS = ST ...)
+const BASE = { RCB: 'CB', LCB: 'CB', SW: 'CB', RDM: 'CDM', LDM: 'CDM', RCM: 'CM', LCM: 'CM', RAM: 'CAM', LAM: 'CAM', RS: 'ST', LS: 'ST', RF: 'CF', LF: 'CF' };
+const NEAR = { RB: ['RWB'], RWB: ['RB', 'RM'], LB: ['LWB'], LWB: ['LB', 'LM'], CB: [], CDM: ['CM'], CM: ['CDM', 'CAM'], CAM: ['CM', 'CF'], RM: ['RW', 'RWB'], LM: ['LW', 'LWB'], RW: ['RM'], LW: ['LM'], ST: ['CF'], CF: ['ST', 'CAM'], GK: [] };
+const MAX_SUBS = 12;
+// x: 0 left - 1 right, y: 0 own goal - 1 attack
+const FORMS = {
+  '4-3-3': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LCM', .28, .5], ['CDM', .5, .42], ['RCM', .72, .5], ['LW', .15, .8], ['ST', .5, .88], ['RW', .85, .8]],
+  '4-2-3-1': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LDM', .36, .44], ['RDM', .64, .44], ['LM', .15, .68], ['CAM', .5, .66], ['RM', .85, .68], ['ST', .5, .88]],
+  '4-4-2': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['LM', .13, .56], ['LCM', .38, .52], ['RCM', .62, .52], ['RM', .87, .56], ['LS', .36, .85], ['RS', .64, .85]],
+  '4-1-2-1-2': [['GK', .5, .06], ['LB', .12, .3], ['LCB', .37, .22], ['RCB', .63, .22], ['RB', .88, .3], ['CDM', .5, .42], ['LCM', .3, .56], ['RCM', .7, .56], ['CAM', .5, .68], ['LS', .36, .86], ['RS', .64, .86]],
+  '3-5-2': [['GK', .5, .06], ['LCB', .25, .24], ['CB', .5, .2], ['RCB', .75, .24], ['LM', .1, .56], ['LDM', .36, .44], ['CAM', .5, .64], ['RDM', .64, .44], ['RM', .9, .56], ['LS', .36, .86], ['RS', .64, .86]],
+  '3-4-3': [['GK', .5, .06], ['LCB', .25, .24], ['CB', .5, .2], ['RCB', .75, .24], ['LM', .12, .54], ['LCM', .38, .5], ['RCM', .62, .5], ['RM', .88, .54], ['LW', .17, .8], ['ST', .5, .88], ['RW', .83, .8]],
+  '5-3-2': [['GK', .5, .06], ['LWB', .08, .38], ['LCB', .28, .22], ['CB', .5, .2], ['RCB', .72, .22], ['RWB', .92, .38], ['LCM', .3, .54], ['CM', .5, .5], ['RCM', .7, .54], ['LS', .36, .86], ['RS', .64, .86]]
+};
+
+let D = null;             // data
+let tab = 'hub';
+let page = 'hub';
+const state = {
+  clubId: 0, sheet: '__game', base: null, formation: '', xi: [], subs: [], res: [], slotPos: [],
+  selected: null, fxMode: 'next', fxTable: 0, lnMode: 'out', stMode: 'goals', mkFilter: 'wk', mkLimit: 60
+};
+
+/* ---------- helpers ---------- */
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
+const tier = (v) => (v >= 90 ? 't1' : v >= 85 ? 't2' : v >= 80 ? 't3' : 't4');
+const ovrBadge = (v) => `<span class="ovr ${tier(v)}">${v || '-'}</span>`;
+const posBadge = (pos) => `<span class="pos ${GROUP[pos] || 'MID'}">${esc(pos)}</span>`;
+function shortName(n) {
+  const s = String(n || '').trim(); const p = s.split(/\s+/);
+  if (p.length < 2 || s.length <= 9) return s || '-';
+  const last = p[p.length - 1];
+  return /\.$/.test(last) || last.length <= 3 ? p.slice(-2).join(' ') : last; // "Vini Jr.", "Van Dijk"
+}
+function initials(n) { const w = String(n || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((x) => x && !/^(fc|cf|sc|ac|de|club|real)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || String(n || '?')).slice(0, 3)).toUpperCase(); }
+// Player faces by game player id (same id space as the save); generated players have no photo
+const FACE_URL = (id) => `https://cdn.futwiz.com/assets/img/fc26/faces/${Number(id)}.png`;
+function face(p) {
+  const ini = esc(String(p?.nm || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+  return `<div class="face"><img alt="" loading="lazy" src="${FACE_URL(p?.id)}" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"><span>${ini}</span></div>`;
+}
+// fitness / morale shown only when the PC sent them (fit 0-100, mor 0-100)
+function condBar(p) { if (p?.fit == null) return ''; const lv = p.fit >= 75 ? 3 : p.fit >= 50 ? 2 : 1; return `<div class="cond lv${lv}" title="Thể lực ${p.fit}"><i></i><i></i><i></i></div>`; }
+function moodIcon(p) { if (p?.mor == null) return ''; const m = p.mor; return `<span class="mood" title="Tinh thần ${m}">${m >= 85 ? '😄' : m >= 70 ? '🙂' : m >= 55 ? '😐' : m >= 35 ? '🙁' : '😠'}</span>`; }
+const CREST_URL = (id) => `https://cdn.futbin.com/content/fifa25/img/clubs/${Number(id)}.png`;
+function crest(name, id, small) {
+  const h = (Number(id) * 47) % 360;
+  const cls = small === true ? ' xs' : small ? ' s' : '';
+  return `<div class="crest${cls}" style="background:linear-gradient(145deg,hsl(${h} 55% 38%),hsl(${(h + 40) % 360} 60% 22%))"><img alt="" loading="lazy" src="${CREST_URL(id)}" onload="this.parentNode.classList.add('img')" onerror="this.remove()"><span>${esc(initials(name))}</span></div>`;
+}
+function parseDMY(s) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; }
+function fixtureDay(f) { const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(f.dateNum || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : parseDMY(f.date); }
+const isPlayed = (f) => f.played === true || (f.played === undefined && f.homeScore != null && f.homeScore >= 0 && f.homeScore < 255);
+function fit(slotPos, p) {
+  if (!p) return 'bad';
+  const a = BASE[slotPos] || slotPos; const b = BASE[p.pos] || p.pos;
+  if (a === b) return 'ok';
+  // Only the main position is known: anything else is "not his main role", a GK swap is a real mistake
+  return (GROUP[slotPos] === 'GK') !== (p.pg === 'GK') ? 'bad' : 'mid';
+}
+const genderOk = (p) => { const g = $('mk-gender').value; return g === 'ALL' || (g === 'F') === p.fem; };
+
+/* ---------- data ---------- */
+function loadData(raw) {
+  const tMap = new Map(); const pMap = new Map();
+  const teams = (raw.teams || []).map((t) => { const o = { id: t[0], nm: t[1], lid: t[2], lg: t[3], cnt: t[4], ovr: t[5], pot: t[6] }; tMap.set(o.id, o); return o; });
+  const players = (raw.players || []).map((p) => {
+    const o = { id: p[0], nm: p[1], tid: p[2], pos: p[3], pg: p[4], age: p[5], ovr: p[6], pot: p[7], gr: p[8], sm: p[9], wf: p[10], jn: p[11], g: p[12], ap: p[13], fa: p[14] === 1, con: p[15] || 0, loan: p[16] === 1, fem: p[17] === 1, lf: p[18] || 0, as: p[19] ?? -1, avg: p[20] ?? null, nat: p[21] || '', form: p[22] || 0, injured: p[23] === 1, yellows: p[24] || 0, reds: p[25] || 0, fit: p[26] ?? null, mor: p[27] ?? null };
+    pMap.set(o.id, o); return o;
+  });
+  const fixtures = [...(raw.fixtures || [])].sort((a, b) => (fixtureDay(a) || 0) - (fixtureDay(b) || 0));
+  const today = parseDMY(raw.inGameDate);
+  return { raw, teams, players, tMap, pMap, fixtures, today, user: raw.userTeamId, standings: raw.standings || [], standingsComp: raw.standingsComp || '', tables: raw.leagueTables || [], lineup: raw.lineup || null };
+}
+const clubPlayers = (tid) => D.players.filter((p) => p.tid === tid);
+
+/* ---------- navigation ---------- */
+const TITLES = { hub: 'Quản lý CLB', squad: 'Đội hình', fixtures: 'Lịch đấu', market: 'Thị trường', settings: 'Cài đặt', contracts: 'Hợp đồng', loans: 'Cho mượn', stats: 'Thống kê đội' };
+const SUBPAGES = { contracts: 'hub', loans: 'hub', stats: 'hub' };
+function go(p) {
+  page = p; tab = SUBPAGES[p] || p;
+  document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', s.id === 'p-' + p));
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
+  $('back').classList.toggle('on', Boolean(SUBPAGES[p]));
+  $('title').firstChild.textContent = TITLES[p] || 'Career Deck';
+  clearSelection();
+  $('view').scrollTop = 0;
+  render(p);
+}
+function render(p) {
+  if (!D) return;
+  ({ hub: renderHub, squad: renderSquad, fixtures: renderFixtures, market: renderMarket, settings: renderSettings, contracts: renderContracts, loans: renderLoans, stats: renderStats }[p] || (() => {}))();
+}
+
+/* ---------- hub ---------- */
+function userRow() { return D.standings.find((r) => r.teamid === D.user); }
+const STAGE_VI = [
+  [/final/i, (s) => (/semi/i.test(s) ? 'Bán kết' : /quarter/i.test(s) ? 'Tứ kết' : 'Chung kết')],
+  [/round.?of.?16|last.?16|r16/i, () => 'Vòng 1/8'],
+  [/round.?of.?32|last.?32|r32/i, () => 'Vòng 1/16'],
+  [/play.?off|knockout.?round/i, () => 'Play-off'],
+  [/group/i, () => 'Vòng bảng'],
+  [/league/i, () => 'Giai đoạn giải đấu']
+];
+function stageLabel(f) {
+  const s = f.stageName || '';
+  for (const [re, fn] of STAGE_VI) if (re.test(s)) return fn(s);
+  return '';
+}
+// Rank of a club in the table of this fixture's competition (null in knockout rounds)
+function rankIn(f, teamid) {
+  const list = D.raw.tableRank?.[teamid] || [];
+  const r = list.find((x) => (f.compId && x.compId === f.compId)) || list.find((x) => x.comp && x.comp === f.comp);
+  return r || null;
+}
+function ordinal(n) { return n ? '#' + n : ''; }
+function renderHub() {
+  const club = D.tMap.get(D.user);
+  const r = userRow(); const rank = r ? D.standings.indexOf(r) + 1 : null;
+
+  const nx = D.raw.nextFixture || D.fixtures.find((f) => !isPlayed(f));
+  const last5 = D.fixtures.filter(isPlayed).slice(-5);
+  let html = '';
+  if (nx) {
+    const day = fixtureDay(nx); const left = day != null && D.today != null ? Math.round((day - D.today) / 86400000) : null;
+    const leftTxt = left == null ? '' : left <= 0 ? 'Hôm nay' : left === 1 ? 'Ngày mai' : `Còn ${left} ngày`;
+    const stage = stageLabel(nx);
+    const knockout = stage && !/Giai đoạn|Vòng bảng/.test(stage);
+    const side = (id, name) => {
+      const rk = knockout ? null : rankIn(nx, id);
+      const sub = rk ? `Hạng ${rk.rank}/${rk.of} • ${rk.pts} điểm` : (knockout ? stage : '');
+      return `<div class="t">${crest(name, id)}<span>${esc(name)}</span><small>${esc(sub)}</small></div>`;
+    };
+    html += `<div class="row sb"><span class="h2">Trận kế tiếp</span><span class="pos" style="color:var(--ac)">${esc(leftTxt)}</span></div>
+      <div class="muted sm" style="margin-top:4px">${esc(nx.comp || '')}${stage ? ' • ' + esc(stage) : ''} • ${esc(nx.date || '')}${nx.time ? ' • ' + esc(nx.time) : ''}</div>
+      <div class="vs">${side(nx.homeId, nx.homeName)}<div class="mid">VS</div>${side(nx.awayId, nx.awayName)}</div>
+      <div class="playrow"><a class="go" href="career.html?act=match">▶ Tới trận đấu</a><a class="day" href="career.html?act=day">Qua 1 ngày</a></div>`;
+  } else html += '<div class="empty">Chưa có lịch thi đấu. Chạy game kèm Live Editor để đồng bộ.</div>';
+  if (last5.length) {
+    html += '<div class="form">' + last5.map((f) => {
+      const me = f.homeId === D.user ? [f.homeScore, f.awayScore] : [f.awayScore, f.homeScore];
+      const k = me[0] > me[1] ? 'W' : me[0] < me[1] ? 'L' : 'D';
+      return `<span class="${k}" title="${esc(f.homeName + ' - ' + f.awayName)}">${{ W: 'T', D: 'H', L: 'B' }[k]} ${f.homeScore}-${f.awayScore}</span>`;
+    }).join('') + '</div>';
+  }
+  $('hub-match').innerHTML = html;
+
+  // Big line-up card: the real XI on a vertical pitch
+  const g = gameLineup(D.user);
+  const hxy = pitchXY(g.slotPos);
+  const ptokens = g.slotPos.map((s, i) => {
+    const p = D.pMap.get(g.xi[i]); if (!p) return '';
+    return `<div class="htok" style="left:${hxy[i].left}%;top:${hxy[i].top}%"><b>${p.ovr}</b><span>${esc(shortName(p.nm))}</span></div>`;
+  }).join('');
+  $('hub-xi').innerHTML = `<div class="row sb"><b>Đội hình</b><span class="muted sm">${esc(g.formation)} • OVR TB ${avgOvr(g.xi)}</span></div>
+    <div class="hpitch">${PITCH_LINES}${ptokens}</div>
+    <div class="muted sm">${g.fromGame ? 'Đội hình đang dùng trong game' : 'Chưa đọc được đội hình từ game'} • chạm để sắp xếp</div>`;
+
+  // League tables carousel: one page per competition, swipe sideways
+  const tables = allTables();
+  $('hub-tables').innerHTML = tables.length ? `<div class="carousel" id="hub-car">${tables.map((t) => {
+    const i = t.rows.findIndex((x) => x.teamid === D.user);
+    const from = Math.max(0, Math.min(i - 2, t.rows.length - 5));
+    const rows = t.rows.slice(from, from + 5);
+    return `<div class="cpage"><div class="row sb"><b>${esc(t.comp || 'Bảng xếp hạng')}</b><span class="muted sm">${i >= 0 ? 'Hạng ' + (i + 1) + '/' + t.rows.length : ''}</span></div>
+      <table><tbody>${rows.map((x) => `<tr class="${x.teamid === D.user ? 'me' : ''}"><td>${t.rows.indexOf(x) + 1}</td><td>${crest(x.teamName, x.teamid, true)}</td><td>${esc(x.teamName)}</td><td class="num">${x.played}</td><td class="num">${x.gd > 0 ? '+' + x.gd : x.gd}</td><td class="num"><b>${x.pts}</b></td></tr>`).join('')}</tbody></table></div>`;
+  }).join('')}</div><div class="dots" id="hub-dots">${tables.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : '';
+  const car = $('hub-car');
+  if (car) car.addEventListener('scroll', () => {
+    const i = Math.round(car.scrollLeft / car.clientWidth);
+    document.querySelectorAll('#hub-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  }, { passive: true });
+
+  const squad = clubPlayers(D.user);
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+  const expiring = squad.filter((p) => p.con && p.con <= year + 1).length;
+  const loansOut = D.players.filter((p) => p.loan && p.lf === D.user).length;
+  const scorers = squad.filter((p) => p.g > 0).sort((a, b) => b.g - a.g);
+  const injured = squad.filter((p) => p.injured).length;
+  $('hub-tiles').innerHTML = `
+    <button class="tile" data-to="fixtures"><b>Lịch đấu</b><span class="meta">${D.fixtures.filter((f) => !isPlayed(f)).length} trận còn lại</span><span class="ic">◷</span></button>
+    <button class="tile" data-to="fixtures" data-fx="table"><b>Bảng xếp hạng</b><span class="meta">${rank ? 'Hạng ' + rank + ' • ' + r.pts + ' điểm' : 'Chờ đồng bộ'}</span><span class="ic">≡</span></button>
+    <button class="tile" data-to="contracts"><b>Hợp đồng</b><span class="meta">${expiring} hết hạn trước ${year + 2}</span><span class="ic">✎</span></button>
+    <button class="tile" data-to="loans"><b>Cho mượn</b><span class="meta">${loansOut} cầu thủ đang cho mượn</span><span class="ic">↗</span></button>
+    <button class="tile" data-to="stats"><b>Thống kê đội</b><span class="meta">${scorers[0] ? esc(shortName(scorers[0].nm)) + ' ' + scorers[0].g + ' bàn' : 'Chưa có số liệu'}</span><span class="ic">▲</span></button>
+    <button class="tile" data-to="market"><b>Thị trường</b><span class="meta">Tìm và chiêu mộ</span><span class="ic">⇄</span></button>`;
+
+  // Club card at the bottom
+  $('hub-club-card').innerHTML = `<div class="club">${crest(club?.nm, D.user)}<div><h2>${esc(club?.nm || 'CLB của bạn')}</h2><div class="muted sm">${esc([D.standingsComp || club?.lg, D.raw.inGameDate].filter(Boolean).join(' • '))}</div></div></div>
+    <div class="kpis"><div class="kpi"><b>${rank ? rank + '/' + D.standings.length : '--'}</b><span>Hạng giải</span></div><div class="kpi"><b>${r ? r.pts : '--'}</b><span>Điểm</span></div><div class="kpi"><b>${injured}</b><span>Chấn thương</span></div></div>`;
+}
+// Cups (Copa, Supercopa, Super Cup …) are knockout brackets, not points tables
+const isCup = (name) => /copa|cup|super|trophy|shield|pokal|coupe|coppa|taça|beker/i.test(name || '') && !/champions league|europa|conference|liga\b|league\b/i.test(name || '');
+function allTables() {
+  const list = [{ comp: D.standingsComp, rows: D.standings }, ...D.tables.filter((t) => t.comp !== D.standingsComp)];
+  return list.filter((t) => t.rows && t.rows.some((x) => x.teamid === D.user) && !isCup(t.comp));
+}
+// Knockout view of a cup: the user's ties grouped by round, with results
+function bracketHtml(comp) {
+  const games = D.fixtures.filter((f) => f.comp === comp);
+  if (!games.length) return '<div class="empty">Chưa có trận nào của cúp này trong dữ liệu.</div>';
+  const rounds = new Map();
+  for (const f of games) { const k = stageLabel(f) || f.date; if (!rounds.has(k)) rounds.set(k, []); rounds.get(k).push(f); }
+  return `<div class="bracket">${[...rounds.entries()].map(([k, fs]) => `<div class="rnd"><b>${esc(k)}</b>${fs.map(fxRow).join('')}</div>`).join('')}</div>`;
+}
+// Map formation offsets to pitch % so the deepest slot sits near the bottom and the highest near the top
+function pitchXY(slots) {
+  // The game's GK offset is not on the same scale as outfield players: GK always at the bottom,
+  // outfield rows spread over the rest of the pitch
+  const isGk = (s) => s.pos === 'GK';
+  const ys = slots.filter((s) => !isGk(s)).map((s) => s.y); const lo = Math.min(...ys); const hi = Math.max(...ys);
+  return slots.map((s) => isGk(s)
+    ? { left: '50.0', top: '90.0' }
+    : { left: (s.x * 84 + 8).toFixed(1), top: ((1 - (hi > lo ? (s.y - lo) / (hi - lo) : .5)) * 58 + 12).toFixed(1) });
+}
+const avgOvr = (ids) => { const ps = ids.map((id) => D.pMap.get(id)).filter(Boolean); return ps.length ? (ps.reduce((a, p) => a + p.ovr, 0) / ps.length).toFixed(1) : '--'; };
+const PITCH_LINES = '<div class="ln" style="left:6%;right:6%;top:3%;bottom:3%"></div><div class="ln" style="left:6%;right:6%;top:50%;height:0;border-width:2px 0 0"></div><div class="ln" style="left:50%;top:50%;width:22%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)"></div><div class="ln" style="left:28%;right:28%;bottom:3%;height:14%"></div><div class="ln" style="left:28%;right:28%;top:3%;height:14%"></div>';
+
+/* ---------- squad (Team Management, synced with the game) ---------- */
+function gameLineup(tid) {
+  const squad = clubPlayers(tid);
+  const ids = new Set(squad.map((p) => p.id));
+  if (tid === D.user && D.lineup && D.lineup.slots.every((s) => ids.has(s.playerid))) {
+    const formation = D.lineup.formation || '';
+    const xi = D.lineup.slots.map((s) => s.playerid);
+    const slotPos = D.lineup.slots.map((s, i) => ({ pos: s.pos || FORMS[formation]?.[i]?.[0] || '', x: s.x ?? FORMS[formation]?.[i]?.[1] ?? .5, y: s.y ?? FORMS[formation]?.[i]?.[2] ?? .5 }));
+    const subs = (D.lineup.subs || []).filter((id) => ids.has(id) && !xi.includes(id)).slice(0, MAX_SUBS);
+    const res = squad.filter((p) => !xi.includes(p.id) && !subs.includes(p.id)).sort((a, b) => b.ovr - a.ovr).map((p) => p.id);
+    return { formation: formation || 'Trong game', xi, subs, res, slotPos, fromGame: true };
+  }
+  return { ...autoLineup(squad, '4-3-3'), fromGame: false };
+}
+function autoLineup(squad, formation) {
+  const slots = FORMS[formation] || FORMS['4-3-3'];
+  const pool = [...squad].sort((a, b) => b.ovr - a.ovr); const used = new Set();
+  const xi = slots.map(([pos]) => {
+    const pick = pool.find((p) => !used.has(p.id) && fit(pos, p) === 'ok') || pool.find((p) => !used.has(p.id) && fit(pos, p) === 'mid') || pool.find((p) => !used.has(p.id));
+    if (pick) used.add(pick.id); return pick ? pick.id : 0;
+  });
+  const rest = pool.filter((p) => !used.has(p.id));
+  return { formation, xi, subs: rest.slice(0, 9).map((p) => p.id), res: rest.slice(9).map((p) => p.id), slotPos: slots.map(([pos, x, y]) => ({ pos, x, y })) };
+}
+// A saved teamsheet from the game: first 11 = starters in formation-slot order, then subs, then reserves
+function sheetLineup(sheet) {
+  const g = gameLineup(D.user);
+  const ids = new Set(clubPlayers(D.user).map((p) => p.id));
+  const list = sheet.ids.filter((id) => ids.has(id));
+  if (list.length < 11) return g;
+  const nSubs = g.subs.length || 9;
+  const xi = list.slice(0, 11); const subs = list.slice(11, 11 + nSubs);
+  const placed = new Set([...xi, ...subs]);
+  const res = clubPlayers(D.user).filter((p) => !placed.has(p.id)).sort((a, b) => b.ovr - a.ovr).map((p) => p.id);
+  return { ...g, xi, subs, res };
+}
+const PENDING_KEY = 'cd_pending_lineup';
+const sig = (xi, subs) => xi.join(',') + '|' + subs.join(',');
+function loadSquad() {
+  const own = state.clubId === D.user;
+  let base = own && state.sheet && state.sheet !== '__game' ? sheetLineup((D.raw.teamsheets || []).find((t) => t.name === state.sheet) || { ids: [] }) : gameLineup(state.clubId);
+  state.base = base;
+  Object.assign(state, { formation: base.formation, xi: [...base.xi], subs: [...base.subs], res: [...base.res], slotPos: base.slotPos.map((s) => ({ ...s })) });
+}
+const isDirty = () => state.base && sig(state.xi, state.subs) !== sig(state.base.xi, state.base.subs);
+function renderSquad() {
+  if (!state.clubId) state.clubId = D.user || D.teams[0]?.id || 0;
+  const sel = $('sq-club');
+  if (!sel.options.length) {
+    const sorted = [...D.teams].sort((a, b) => (b.id === D.user) - (a.id === D.user) || a.nm.localeCompare(b.nm));
+    sel.innerHTML = sorted.map((t) => `<option value="${t.id}">${esc(t.nm)}${t.id === D.user ? ' (CLB của bạn)' : ''}</option>`).join('');
+  }
+  sel.value = String(state.clubId);
+  const sheets = D.raw.teamsheets || [];
+  $('sq-sheet').innerHTML = `<option value="__game">Trong game (${esc(D.lineup?.formation || '-')})</option>` + sheets.map((t) => `<option value="${esc(t.name)}">Đã lưu: ${esc(t.name)}</option>`).join('');
+  $('sq-sheet').value = state.sheet || '__game';
+  $('sq-sheet').disabled = state.clubId !== D.user;
+  loadSquad();
+  drawSquad();
+}
+function statusIcons(p) {
+  const out = [];
+  const FORM = ['', '↓', '↘', '→', '↗', '↑'];
+  if (p.form >= 1 && p.form <= 5) out.push(`<span class="st f${p.form}" title="Phong độ">${FORM[p.form]}</span>`);
+  if (p.injured) out.push('<span class="st inj" title="Chấn thương">✚</span>');
+  if (p.reds) out.push(`<span class="st red" title="Thẻ đỏ">${p.reds}</span>`);
+  else if (p.yellows) out.push(`<span class="st yel" title="Thẻ vàng mùa này">${p.yellows}</span>`);
+  return out.join('');
+}
+function drawSquad() {
+  const own = state.clubId === D.user;
+  const editable = own && state.base.fromGame;
+  const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+  const gameNow = gameLineup(D.user);
+  const waiting = pending && own && sig(gameNow.xi, gameNow.subs) !== pending.sig && Date.now() - pending.ts < 3 * 86400000;
+  if (pending && !waiting) localStorage.removeItem(PENDING_KEY);
+  let banner = '';
+  if (!own) banner = '<div class="banner info">CLB khác: đội hình xếp tự động theo OVR, chỉ để xem.</div>';
+  else if (!state.base.fromGame) banner = '<div class="banner">Chưa đọc được đội hình từ game: khởi động lại game kèm Live Editor (script mới) rồi cho qua 1 ngày.</div>';
+  else if (waiting) banner = '<div class="banner info">Đã gửi đội hình mới. Game sẽ áp dụng ở lần đồng bộ kế tiếp (qua 1 ngày hoặc lưu game).</div>';
+  $('sq-banner').innerHTML = banner;
+  const dirty = editable && isDirty();
+  $('sq-save').classList.toggle('on', dirty);
+
+  const baseXI = state.base.xi;
+  const pxy = pitchXY(state.slotPos);
+  $('pitch').innerHTML = PITCH_LINES + state.slotPos.map((s, i) => {
+    const p = D.pMap.get(state.xi[i]);
+    const f = p ? fit(s.pos, p) : 'bad';
+    const changed = state.xi[i] !== baseXI[i];
+    const sel = state.selected && state.selected.pid === state.xi[i] && p ? ' sel' : '';
+    return `<div class="slot fit-${f}${p ? '' : ' emptyslot'}${sel}" data-slot="${i}" ${p ? `data-pid="${p.id}"` : ''} style="left:${pxy[i].left}%;top:${pxy[i].top}%">
+      ${changed ? '<span class="chg"></span>' : ''}${p ? `${face(p)}<span class="ov">${p.ovr}</span>${condBar(p)}` : '<div class="dot">+</div>'}<div class="nm">${p ? esc(shortName(p.nm)) : 'Trống'}${p && (p.injured || p.reds) ? ' ✚' : ''}</div><div class="ps">${esc(s.pos)}</div></div>`;
+  }).join('');
+
+  const row = (id, zone) => {
+    const p = D.pMap.get(id); if (!p) return '';
+    const sel = state.selected && state.selected.pid === id ? ' sel' : '';
+    const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+    const tags = (p.con && p.con <= year ? '<span class="tag w">Hết HĐ</span>' : '');
+    return `<div class="prow${sel}" data-pid="${id}" data-zone="${zone}">${face(p)}
+      <div class="info"><b>${esc(p.nm)}</b><span>${posBadge(p.pos)} ${p.age > 0 ? p.age + ' tuổi' : ''}</span>${condBar(p)}</div>${moodIcon(p)}${statusIcons(p)}${tags}${ovrBadge(p.ovr)}</div>`;
+  };
+  $('z-subs').innerHTML = `<div class="zh"><b>Dự bị</b><span class="muted sm">${state.subs.length}/${MAX_SUBS}</span></div>` + (state.subs.map((id) => row(id, 'subs')).join('') || '<div class="empty sm">Kéo cầu thủ vào đây</div>');
+  $('z-res').innerHTML = `<div class="zh"><b>Dự trữ</b><span class="muted sm">${state.res.length}</span></div>` + (state.res.map((id) => row(id, 'res')).join('') || '<div class="empty sm">Không có</div>');
+  const out = D.players.filter((p) => p.loan && p.lf === state.clubId);
+  $('z-loan').style.display = out.length ? '' : 'none';
+  $('z-loan').innerHTML = `<div class="zh"><b>Đang cho mượn</b><span class="muted sm">${out.length}</span></div>` + out.map((p) => `<div class="prow" data-info="${p.id}">${posBadge(p.pos)}<div class="info"><b>${esc(p.nm)}</b><span>${esc(D.tMap.get(p.tid)?.nm || '')} • ${p.ap} trận • ${p.g} bàn</span></div>${ovrBadge(p.ovr)}</div>`).join('');
+
+  // Summary cards at the very bottom
+  const xiP = state.xi.map((id) => D.pMap.get(id)).filter(Boolean);
+  const ages = xiP.filter((p) => p.age > 0);
+  const age = ages.length ? (ages.reduce((a, p) => a + p.age, 0) / ages.length).toFixed(1) : '--';
+  const misfit = state.slotPos.filter((s, i) => fit(s.pos, D.pMap.get(state.xi[i])) !== 'ok').length;
+  $('sq-sum').innerHTML = `<div class="kpi"><b>${avgOvr(state.xi)}</b><span>OVR TB</span></div><div class="kpi"><b>${age}</b><span>Tuổi TB</span></div><div class="kpi"><b>${state.subs.length}</b><span>Dự bị</span></div><div class="kpi"><b style="color:${misfit ? 'var(--warn)' : 'var(--ok)'}">${misfit}</b><span>Ngoài sở trường</span></div>`;
+}
+// Squad hub: season statistics of the club (Team sheet = line-up / condition)
+function renderSquadHub() {
+  const list = clubPlayers(state.clubId).sort((a, b) => (b.ap - a.ap) || (b.ovr - a.ovr));
+  $('sq-hub').innerHTML = `<table class="hub-table"><thead><tr><th>Cầu thủ</th><th class="num">Tr</th><th class="num">Bàn</th><th class="num">KT</th><th class="num">ĐTB</th><th class="num">🟨</th><th class="num">🟥</th><th class="num">HĐ</th></tr></thead><tbody>${list.map((p) => `<tr data-info="${p.id}"><td><div class="row">${face(p)}<div><b>${esc(p.nm)}</b><div class="muted sm">${esc(p.pos)} • OVR ${p.ovr}${p.age > 0 ? ' • ' + p.age + 't' : ''}</div></div></div></td><td class="num">${p.ap}</td><td class="num">${p.g}</td><td class="num">${p.as >= 0 ? p.as : '-'}</td><td class="num">${p.avg != null ? Number(p.avg).toFixed(2) : '-'}</td><td class="num">${p.yellows || 0}</td><td class="num">${p.reds || 0}</td><td class="num">${p.con || '-'}</td></tr>`).join('')}</tbody></table>`;
+}
+function setSquadView(v) {
+  state.sqView = v;
+  document.querySelectorAll('#sq-view button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('sq-hub').style.display = v === 'hub' ? '' : 'none';
+  $('sq-sheetwrap').style.display = v === 'hub' ? 'none' : '';
+  $('sq-sum').style.display = v === 'hub' ? 'none' : '';
+  if (v === 'hub') renderSquadHub();
+}
+function saveLineup() {
+  if (!isDirty()) return;
+  if (state.xi.some((id) => !id)) { toast('Còn vị trí trống trên sân.'); return; }
+  const sheet = state.sheet && state.sheet !== '__game' ? state.sheet : '';
+  openSheet(`<b style="font-size:16px">Lưu đội hình vào game?</b>
+    <div class="muted sm">Đội hình đá chính và dự bị sẽ được ghi vào Team Management${sheet ? ' (và đội hình đã lưu "' + esc(sheet) + '")' : ''} ở lần đồng bộ kế tiếp (qua 1 ngày hoặc lưu game). App PC tự sao lưu file save trước khi ghi.</div>
+    <div class="row"><button class="btn ghost" data-close style="flex:1">Huỷ</button><button class="btn" id="cf-lu" style="flex:1">Lưu vào game</button></div>`);
+  $('cf-lu').addEventListener('click', () => {
+    closeSheet();
+    sendCommand({ action: 'SET_LINEUP', sheet: sheet || '-', xi: [...state.xi], subs: [...state.subs] });
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ sig: sig(state.xi, state.subs), ts: Date.now() }));
+    state.base = { ...state.base, xi: [...state.xi], subs: [...state.subs] };
+    drawSquad();
+  });
+}
+
+/* moving players */
+function locate(pid) {
+  let i = state.xi.indexOf(pid); if (i >= 0) return { g: 'xi', i };
+  i = state.subs.indexOf(pid); if (i >= 0) return { g: 'subs', i };
+  i = state.res.indexOf(pid); if (i >= 0) return { g: 'res', i };
+  return null;
+}
+function arr(g) { return g === 'xi' ? state.xi : g === 'subs' ? state.subs : state.res; }
+function canEdit() { return state.clubId === D.user && state.base?.fromGame; }
+function applyMove(pid, target) {
+  if (!canEdit()) { toast('Chỉ sắp xếp được đội hình CLB của bạn.'); return false; }
+  const from = locate(pid); if (!from || !target) return false;
+  if (target.slot != null) {
+    const other = state.xi[target.slot];
+    if (other === pid) return false;
+    if (from.g === 'xi') { state.xi[target.slot] = pid; state.xi[from.i] = other || 0; }
+    else { state.xi[target.slot] = pid; if (other) arr(from.g)[from.i] = other; else arr(from.g).splice(from.i, 1); }
+  } else if (target.pid != null) {
+    const to = locate(target.pid); if (!to || target.pid === pid) return false;
+    arr(from.g)[from.i] = target.pid; arr(to.g)[to.i] = pid;
+  } else if (target.zone) {
+    if (from.g === target.zone) return false;
+    if (from.g === 'xi') { toast('Kéo một cầu thủ dự bị vào vị trí này để thay người.'); return false; }
+    if (target.zone === 'subs' && state.subs.length >= MAX_SUBS) { toast(`Tối đa ${MAX_SUBS} dự bị.`); return false; }
+    arr(from.g).splice(from.i, 1); arr(target.zone).push(pid);
+  } else return false;
+  drawSquad(); return true;
+}
+
+/* selection (tap-to-swap) */
+function clearSelection() { if (!state) return; state.selected = null; $('actionbar').classList.remove('on'); document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel')); }
+function selectPlayer(pid) {
+  state.selected = { pid };
+  const p = D.pMap.get(pid);
+  $('ab-text').textContent = `${shortName(p.nm)}: chạm chỗ muốn đổi`;
+  $('actionbar').classList.add('on');
+  document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+  document.querySelectorAll(`[data-pid="${pid}"]`).forEach((e) => e.classList.add('sel'));
+}
+function targetFromEl(el) {
+  if (!el) return null;
+  const slot = el.closest('[data-slot]'); if (slot) return { slot: Number(slot.dataset.slot) };
+  const prow = el.closest('.prow[data-pid]'); if (prow) return { pid: Number(prow.dataset.pid) };
+  const zone = el.closest('.zone[data-zone]'); if (zone) return { zone: zone.dataset.zone };
+  return null;
+}
+
+/* drag & drop: pitch tokens drag at once; list rows after a short hold (so the list still scrolls) */
+let drag = null;
+const HOLD_MS = 260;
+function onDown(e) {
+  if (page !== 'squad' || e.button > 0 || !canEdit()) return;
+  const slot = e.target.closest('.slot[data-pid]');
+  const prow = e.target.closest('.prow[data-pid]');
+  const src = slot || prow;
+  if (!src) return;
+  drag = { pid: Number(src.dataset.pid), x: e.clientX, y: e.clientY, on: false, ready: Boolean(slot), ghost: null, hi: null, timer: null };
+  if (!slot) {
+    drag.timer = setTimeout(() => { if (drag && !drag.on) { drag.ready = true; src.classList.add('hold'); if (navigator.vibrate) navigator.vibrate(15); } }, HOLD_MS);
+  }
+}
+function startDrag(e) {
+  drag.on = true;
+  document.querySelectorAll('.hold').forEach((x) => x.classList.remove('hold'));
+  const p = D.pMap.get(drag.pid);
+  drag.ghost = document.createElement('div'); drag.ghost.className = 'dragghost';
+  drag.ghost.textContent = `${p.ovr}  ${shortName(p.nm)}`;
+  document.body.appendChild(drag.ghost);
+  moveGhost(e);
+}
+function moveGhost(e) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; }
+function onMove(e) {
+  if (!drag) return;
+  if (!drag.on) {
+    const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8;
+    if (!moved) return;
+    if (!drag.ready) { clearTimeout(drag.timer); drag = null; return; } // a scroll, not a drag
+    startDrag(e);
+  }
+  e.preventDefault();
+  moveGhost(e);
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const t = el && (el.closest('[data-slot]') || el.closest('.prow[data-pid]') || el.closest('.zone[data-zone]'));
+  if (drag.hi !== t) { drag.hi?.classList.remove('drop-hi'); t?.classList.add('drop-hi'); drag.hi = t; }
+  const v = $('view').getBoundingClientRect();
+  if (e.clientY < v.top + 50) $('view').scrollTop -= 14; else if (e.clientY > v.bottom - 90) $('view').scrollTop += 14;
+}
+function endDrag(e, cancel) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  clearTimeout(d.timer);
+  document.querySelectorAll('.hold').forEach((x) => x.classList.remove('hold'));
+  if (!d.on) return;
+  d.ghost.remove(); d.hi?.classList.remove('drop-hi');
+  if (!cancel) applyMove(d.pid, targetFromEl(document.elementFromPoint(e.clientX, e.clientY)));
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 60);
+}
+let suppressClick = false;
+// Block page scrolling while a held row is being dragged (touch)
+document.addEventListener('touchmove', (e) => { if (drag && (drag.on || drag.ready)) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (drag) e.preventDefault(); });
+
+function onSquadClick(e) {
+  if (suppressClick) return;
+  const info = e.target.closest('[data-info]');
+  if (info) { openPlayer(D.pMap.get(Number(info.dataset.info))); return; }
+  const t = targetFromEl(e.target);
+  const pidEl = e.target.closest('[data-pid]');
+  if (state.selected && t) {
+    const pid = state.selected.pid;
+    clearSelection();
+    if ((t.pid === pid) || (t.slot != null && state.xi[t.slot] === pid)) { openPlayer(D.pMap.get(pid)); return; }
+    applyMove(pid, t); return;
+  }
+  if (pidEl) {
+    const pid = Number(pidEl.dataset.pid);
+    if (!canEdit()) { openPlayer(D.pMap.get(pid)); return; }
+    selectPlayer(pid);
+  }
+}
+
+/* ---------- player sheet & commands ---------- */
+function openSheet(html) { $('sheet').innerHTML = html; $('sheet-bg').classList.add('on'); }
+function closeSheet() { $('sheet-bg').classList.remove('on'); }
+function openPlayer(p) {
+  if (!p) return;
+  const club = D.tMap.get(p.tid);
+  const actions = [];
+  if (D.user && p.tid === D.user) actions.push(['EXTEND_CONTRACT', '✎ Gia hạn hợp đồng +2 năm', { years: 2 }]);
+  if (D.user && p.loan && p.lf === D.user) actions.push(['RECALL_LOAN', '↩ Gọi về từ cho mượn', {}]);
+  if (D.user && p.tid !== D.user && !p.fem) actions.push(['TRANSFER', `⇄ Đưa về ${D.tMap.get(D.user)?.nm || 'CLB của bạn'} (miễn phí, HĐ 3 năm)`, { teamid: D.user }]);
+  openSheet(`
+    <div class="row sb"><div class="row">${posBadge(p.pos)}<b style="font-size:17px">${esc(p.nm)}</b></div><button class="iconbtn" data-close>✕</button></div>
+    <div class="muted sm">${esc(club?.nm || 'Tự do')}${p.loan && p.lf ? ' • mượn từ ' + esc(D.tMap.get(p.lf)?.nm || '') : ''}${p.nat ? ' • ' + esc(p.nat) : ''}</div>
+    <div class="stats"><div><b>${p.ovr}</b><span>OVR</span></div><div><b>${p.pot}</b><span>Tiềm năng</span></div><div><b>${p.age > 0 ? p.age : '-'}</b><span>Tuổi</span></div><div><b>${p.con || '-'}</b><span>Hết HĐ</span></div></div>
+    <div class="stats"><div><b>${p.ap}</b><span>Trận</span></div><div><b>${p.g}</b><span>Bàn</span></div><div><b>${p.as >= 0 ? p.as : '-'}</b><span>Kiến tạo</span></div><div><b>${p.avg != null ? Number(p.avg).toFixed(2) : '-'}</b><span>Điểm TB</span></div></div>
+    <div class="muted sm">Kỹ thuật ${p.sm}★ • Chân không thuận ${p.wf}★${p.jn > 0 ? ' • Số áo ' + p.jn : ''}</div>
+    ${p.tid === D.user ? `<div class="row" style="gap:6px;flex-wrap:wrap">${statusIcons(p) || ''}<span class="muted sm">${p.form ? 'Phong độ ' + ['', 'rất tệ', 'kém', 'bình thường', 'tốt', 'rất tốt'][p.form] : ''}${p.injured ? ' • Đang chấn thương' : ''}${p.yellows ? ' • ' + p.yellows + ' thẻ vàng' : ''}${p.reds ? ' • ' + p.reds + ' thẻ đỏ' : ''}</span></div>` : ''}
+    ${actions.map(([a, label], i) => `<button class="btn${a === 'TRANSFER' ? '' : ' ghost'}" data-act="${i}">${esc(label)}</button>`).join('')}
+    ${actions.length ? '<div class="muted sm">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>' : ''}`);
+  $('sheet').querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const [action, label, extra] = actions[Number(b.dataset.act)];
+    openSheet(`<b style="font-size:16px">Xác nhận</b><div>${esc(label)}<br><span class="muted">${esc(p.nm)}</span></div>
+      <div class="muted sm">Lệnh chạy trong game ở lần đồng bộ kế tiếp (qua 1 ngày). Nên lưu game trước.</div>
+      <div class="row"><button class="btn ghost" data-close style="flex:1">Huỷ</button><button class="btn" id="cf-ok" style="flex:1">Gửi lệnh</button></div>`);
+    $('cf-ok').addEventListener('click', () => { closeSheet(); sendCommand({ action, playerid: p.id, ...extra }); });
+  }));
+}
+
+function getQueue() { try { const q = JSON.parse(localStorage.getItem('cd_pending_cmds') || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } }
+function setQueue(q) { localStorage.setItem('cd_pending_cmds', JSON.stringify(q)); if (page === 'settings') renderSettings(); }
+let flushing = null;
+async function flushCommandQueue() {
+  if (flushing) return flushing;
+  if (!getQueue().length) return true;
+  const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  const token = localStorage.getItem('cd_gh_token');
+  if (!token || !navigator.onLine) return false;
+  flushing = (async () => {
+    const api = 'https://api.github.com/repos/' + repo.split('/').map(encodeURIComponent).join('/') + '/contents/data/mobile-commands.json';
+    const headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token };
+    try {
+      let sent = 0; let batch = getQueue();
+      while (batch.length) {
+        const res = await fetch(api + '?ref=main', { headers, cache: 'no-store' });
+        let sha; let existing = [];
+        if (res.ok) {
+          const file = await res.json(); sha = file.sha;
+          const bytes = Uint8Array.from(atob(file.content.replace(/\n/g, '')), (c) => c.charCodeAt(0));
+          existing = JSON.parse(new TextDecoder().decode(bytes)).commands || [];
+        } else if (res.status !== 404) throw new Error('HTTP ' + res.status);
+        const bytes = new TextEncoder().encode(JSON.stringify({ commands: [...existing, ...batch], updatedAt: new Date().toISOString() }, null, 2));
+        const content = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+        const put = await fetch(api, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Queue ' + batch.length + ' mobile cmd(s)', content, branch: 'main', ...(sha ? { sha } : {}) }) });
+        if (!put.ok) throw new Error('HTTP ' + put.status);
+        sent += batch.length; batch = getQueue().slice(batch.length); setQueue(batch);
+      }
+      toast(`Đã gửi ${sent} lệnh. Lệnh chạy ở lần đồng bộ kế tiếp.`); return true;
+    } catch { toast(`Đã lưu ${getQueue().length} lệnh chờ gửi.`); return false; }
+  })();
+  try { return await flushing; } finally { flushing = null; }
+}
+function sendCommand(cmd) {
+  const q = getQueue(); q.push({ ...cmd, ts: Date.now() }); setQueue(q);
+  if (!localStorage.getItem('cd_gh_token')) { toast('Đã lưu lệnh. Nhập Token ở Cài đặt để gửi.'); return; }
+  flushCommandQueue();
+}
+
+/* ---------- fixtures ---------- */
+function fxRow(f) {
+  const played = isPlayed(f);
+  const u = (id) => (id === D.user ? ' u' : '');
+  return `<div class="li" style="flex-direction:column;align-items:stretch;gap:4px"><div class="row sb muted sm"><span>${esc(f.comp || '')}</span><span>${esc(f.date || '')}${f.time ? ' • ' + esc(f.time) : ''}</span></div>
+    <div class="fx me"><div class="tm${u(f.homeId)}" style="text-align:right">${esc(f.homeName)}</div><div class="sc">${played ? `${f.homeScore} - ${f.awayScore}` : 'vs'}</div><div class="tm${u(f.awayId)}" style="text-align:left">${esc(f.awayName)}</div></div></div>`;
+}
+function renderFixtures() {
+  document.querySelectorAll('#fx-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.fxMode));
+  if (state.fxMode === 'table') {
+    const cups = [...new Set(D.fixtures.map((f) => f.comp).filter(isCup))].map((c) => ({ comp: c, cup: true, rows: [] }));
+    const tables = [...allTables(), ...cups];
+    const t = tables[state.fxTable] || tables[0];
+    $('fx-body').innerHTML = `<div class="chips">${tables.map((x, i) => `<button class="chip${i === state.fxTable ? ' on' : ''}" data-tb="${i}">${esc(x.comp || 'Giải ' + (i + 1))}</button>`).join('')}</div>
+      <div class="card" style="padding:4px 6px">${t?.cup ? bracketHtml(t.comp) : t && t.rows.length ? `<table><thead><tr><th>#</th><th>CLB</th><th class="num">Tr</th><th class="num">T-H-B</th><th class="num">HS</th><th class="num">Đ</th></tr></thead><tbody>${t.rows.map((r, i) => `<tr class="${r.teamid === D.user ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.teamName)}</td><td class="num">${r.played}</td><td class="num">${r.w}-${r.d}-${r.l}</td><td class="num">${r.gd > 0 ? '+' + r.gd : r.gd}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Chưa có bảng xếp hạng.</div>'}</div>`;
+    return;
+  }
+  const list = state.fxMode === 'next' ? D.fixtures.filter((f) => !isPlayed(f)) : D.fixtures.filter(isPlayed).reverse();
+  $('fx-body').innerHTML = `<div class="card list">${list.map(fxRow).join('') || '<div class="empty">Không có trận nào.</div>'}</div>`;
+}
+
+/* ---------- contracts / loans / stats ---------- */
+function plainRow(p, right, extra = '') { return `<div class="li" data-info="${p.id}">${posBadge(p.pos)}<div class="grow"><b>${esc(p.nm)}</b><span>${extra}</span></div>${right}</div>`; }
+function renderContracts() {
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0;
+  const sq = clubPlayers(D.user).sort((a, b) => (a.con || 9999) - (b.con || 9999) || b.ovr - a.ovr);
+  $('ct-list').innerHTML = sq.map((p) => plainRow(p, `<span class="pos" style="color:${p.con && p.con <= year ? 'var(--bad)' : p.con <= year + 1 ? 'var(--warn)' : 'var(--mt)'}">${p.con || '-'}</span>`, `${p.age > 0 ? p.age + ' tuổi • ' : ''}OVR ${p.ovr} • POT ${p.pot}`)).join('') || '<div class="empty">Không có dữ liệu.</div>';
+}
+function renderLoans() {
+  document.querySelectorAll('#ln-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.lnMode));
+  const list = state.lnMode === 'out' ? D.players.filter((p) => p.loan && p.lf === D.user) : D.players.filter((p) => p.loan && p.tid === D.user);
+  $('ln-list').innerHTML = list.sort((a, b) => b.ovr - a.ovr).map((p) => plainRow(p, ovrBadge(p.ovr),
+    `${esc(state.lnMode === 'out' ? (D.tMap.get(p.tid)?.nm || '') : 'từ ' + (D.tMap.get(p.lf)?.nm || '?'))} • ${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}${p.avg != null ? ' • ' + Number(p.avg).toFixed(2) : ''}`)).join('') || '<div class="empty">Không có cầu thủ nào.</div>';
+}
+function renderStats() {
+  document.querySelectorAll('#st-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === state.stMode));
+  const k = state.stMode;
+  const val = (p) => (k === 'goals' ? p.g : k === 'assists' ? Math.max(0, p.as) : k === 'apps' ? p.ap : (p.avg ?? 0));
+  const list = clubPlayers(D.user).filter((p) => val(p) > 0).sort((a, b) => val(b) - val(a));
+  $('st-list').innerHTML = list.map((p, i) => plainRow(p, `<b style="font-size:17px">${k === 'avg' ? Number(val(p)).toFixed(2) : val(p)}</b>`, `#${i + 1} • ${p.ap} trận • ${p.g} bàn${p.as >= 0 ? ' • ' + p.as + ' KT' : ''}`)).join('') || '<div class="empty">Chưa có số liệu mùa này.</div>';
+}
+
+/* ---------- market ---------- */
+function renderMarket() {
+  document.querySelectorAll('#mk-chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === state.mkFilter));
+  const q = $('mk-q').value.trim().toLowerCase(); const pos = $('mk-pos').value; const sort = $('mk-sort').value;
+  const year = D.today ? new Date(D.today).getUTCFullYear() : 0; const f = state.mkFilter;
+  const out = [];
+  for (const p of D.players) {
+    if (!genderOk(p) || (pos !== 'ALL' && p.pg !== pos)) continue;
+    if (f === 'wk' && !(p.age > 0 && p.age <= 21 && p.pot >= 85)) continue;
+    if (f === 'pot' && p.pot < 88) continue;
+    if (f === 'fa' && !p.fa) continue;
+    if (f === 'exp' && !(p.con && p.con <= year)) continue;
+    if (q && !p.nm.toLowerCase().includes(q) && !(D.tMap.get(p.tid)?.nm || '').toLowerCase().includes(q)) continue;
+    out.push(p);
+  }
+  out.sort(sort === 'ovr' ? (a, b) => b.ovr - a.ovr : sort === 'age' ? (a, b) => (a.age < 0) - (b.age < 0) || a.age - b.age || b.pot - a.pot : (a, b) => b.pot - a.pot || b.ovr - a.ovr);
+  const shown = out.slice(0, state.mkLimit);
+  $('mk-list').innerHTML = (shown.map((p) => plainRow(p, `${ovrBadge(p.ovr)}<span class="ovr ${tier(p.pot)}" style="opacity:.8">${p.pot}</span>`, `${esc(D.tMap.get(p.tid)?.nm || 'Tự do')} • ${p.age > 0 ? p.age + ' tuổi' : ''}${p.con ? ' • HĐ ' + p.con : ''}`)).join('') || '<div class="empty">Không tìm thấy cầu thủ.</div>')
+    + (out.length > shown.length ? `<button class="btn ghost" id="mk-more" style="width:100%;margin-top:8px">Xem thêm (${shown.length}/${out.length})</button>` : '');
+}
+
+/* ---------- settings ---------- */
+const CMD_LABEL = { EXTEND_CONTRACT: 'Gia hạn HĐ', RECALL_LOAN: 'Gọi về', TRANSFER: 'Chiêu mộ', SET_LINEUP: 'Lưu đội hình', DISCOVER_STATUS: 'Dò thể lực/tinh thần' };
+// Save picker: list published by the PC (data/career-saves.json); picking writes data/career-request.json
+async function ghJson(path) {
+  const tok = localStorage.getItem('cd_gh_token'); const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  if (tok) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=main`, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); return { sha: j.sha, json: JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), (c) => c.charCodeAt(0)))) }; }
+    } catch {}
+  }
+  try { const r = await fetch('./' + path + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return { json: await r.json() }; } catch {}
+  return null;
+}
+async function renderSaveList() {
+  const box = $('save-list');
+  const [list, state] = await Promise.all([ghJson('data/career-saves.json'), ghJson('data/career-state.json')]);
+  const cur = state?.json?.save?.file;
+  const saves = list?.json?.saves || [];
+  const fmt = (d) => { const s = String(d || ''); return s.length === 8 ? `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}` : ''; };
+  box.innerHTML = saves.length ? saves.map((s) => `<div class="li" data-file="${esc(s.file)}" data-name="${esc(s.name)}" style="${s.file === cur ? 'background:rgba(45,212,191,.12);border-radius:10px' : ''}"><div class="grow"><b>${esc(s.name)}${s.file === cur ? ' ✓ đang chơi' : ''}</b><span>${s.date ? 'Trong game ' + fmt(s.date) + ' • ' : ''}lưu ${new Date(s.savedAt).toLocaleString('vi-VN')}</span></div></div>`).join('') : '<div class="muted sm">Chưa có danh sách. Mở app Career Deck trên PC.</div>';
+  box.onclick = async (e) => {
+    const li = e.target.closest('[data-file]'); if (!li || li.dataset.file === cur) return;
+    const tok = localStorage.getItem('cd_gh_token'); const repo = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+    if (!tok) { toast('Nhập GitHub Token ở dưới trước.'); return; }
+    const old = await ghJson('data/career-request.json');
+    const req = { id: Date.now().toString(36), file: li.dataset.file, name: li.dataset.name, at: new Date().toISOString() };
+    const bytes = new TextEncoder().encode(JSON.stringify(req));
+    const r = await fetch(`https://api.github.com/repos/${repo}/contents/data/career-request.json`, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'pick save', content: btoa(String.fromCharCode(...bytes)), branch: 'main', ...(old?.sha ? { sha: old.sha } : {}) }) });
+    toast(r.ok ? `Đã chọn "${req.name}". PC gửi lên trong khoảng 1 phút.` : 'Lỗi: HTTP ' + r.status);
+    if (r.ok) setTimeout(renderSaveList, 70000);
+  };
+}
+function renderSettings() {
+  renderSaveList();
+  $('gh-repo').value = localStorage.getItem('cd_gh_repo') || DEFAULT_REPO;
+  $('gh-tok').value = localStorage.getItem('cd_gh_token') || '';
+  const q = getQueue();
+  $('q-list').innerHTML = q.map((c) => `<div class="li"><div class="grow"><b>${esc(CMD_LABEL[c.action] || c.action)}</b><span>${esc(c.playerid ? (D?.pMap.get(c.playerid)?.nm || '#' + c.playerid) : (c.sheet && c.sheet !== '-' ? c.sheet : 'CLB của bạn'))} • ${new Date(c.ts).toLocaleString('vi-VN')}</span></div></div>`).join('') || '<div class="empty sm">Không có lệnh chờ.</div>';
+  if (D) $('data-meta').innerHTML = `Dữ liệu: ${esc(D.raw.fileName || '')}<br>Cập nhật lúc ${esc(D.raw.updatedAt ? new Date(D.raw.updatedAt).toLocaleString('vi-VN') : '-')} • ${D.players.length.toLocaleString('vi-VN')} cầu thủ`;
+}
+
+/* ---------- phone progress (matches played / days advanced in career.html) ---------- */
+// career.html keeps its progress in IndexedDB on this phone. When it is ahead of the PC data,
+// show it here too: date, results of the user's fixtures, tables, next match.
+function readPhoneCareer() { return Promise.resolve(null); }
+
+async function applyPhoneProgress(D) {
+  const saved = await readPhoneCareer();
+  if (!saved) return null;
+  const E = await import('./career-engine.js');
+  const C = E.loadCareer(JSON.parse(saved));
+  // line-up edited on the phone (Career > Đội bóng or before a match) = this page's Team sheet too
+  const PC = ['GK', 'SW', 'RWB', 'RB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM', 'CDM', 'LDM', 'RM', 'RCM', 'CM', 'LCM', 'LM', 'RAM', 'CAM', 'LAM', 'RF', 'CF', 'LF', 'RW', 'RS', 'ST', 'LS', 'LW'];
+  if (C.userTeamId === D.user && C.lineupEdited && C.lineup?.slots?.length === 11 && C.lineup.slots.every((x) => x.playerid)) {
+    D.lineup = { ...(D.lineup || {}), source: 'phone', formation: C.lineup.formation || D.lineup?.formation, slots: C.lineup.slots.map((x) => ({ playerid: x.playerid, pos: PC[x.posId] || '', x: x.x, y: x.y })), subs: (C.lineup.subs || []).slice() };
+  }
+  const pDate = C.progress?.date;
+  const ymd = (t) => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+  const results = C.progress.results || {};
+  if (C.userTeamId !== D.user || !pDate || D.today == null || pDate < ymd(D.today)) return null;
+  if (pDate === ymd(D.today) && !Object.keys(results).length) return null;
+  const fxById = new Map(C.fixtures.map((f) => [f[0], f]));
+  let played = 0;
+  for (const [id, r] of Object.entries(results)) {
+    const f = fxById.get(Number(id)); if (!f) continue;
+    const mine = D.fixtures.find((x) => x.homeId === f[7] && x.awayId === f[8] && Number(x.dateNum) === f[3]);
+    if (!mine) continue;
+    Object.assign(mine, { homeScore: r.homeGoals, awayScore: r.awayGoals, played: true, phone: true });
+    played++;
+  }
+  const s = String(pDate);
+  D.raw.inGameDate = `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+  D.today = parseDMY(D.raw.inGameDate);
+  D.raw.nextFixture = null; // recomputed from the fixtures above
+  // Tables: recompute every table the user is in from the phone results
+  const oldRank = D.raw.tableRank || {};
+  const tableRank = {};
+  const tname = (id) => D.tMap.get(id)?.nm || C.teams.find((t) => t[0] === id)?.[1] || '';
+  D.tables = D.tables.map((t) => {
+    if (!t.stageId) return t;
+    const rows = E.table(C, t.stageId);
+    if (!rows.length) return t;
+    const out = rows.map((x) => ({ teamid: x[2], teamName: tname(x[2]), played: x[3] + x[4] + x[5], w: x[3], d: x[4], l: x[5], gf: x[6], ga: x[7], gd: x[6] - x[7], pts: x[8] }));
+    out.forEach((x, i) => {
+      const compId = (oldRank[x.teamid] || []).find((k) => k.stageId === t.stageId)?.compId || 0;
+      (tableRank[x.teamid] ||= []).push({ stageId: t.stageId, compId, comp: t.comp, rank: i + 1, of: out.length, pts: x.pts });
+    });
+    return { ...t, rows: out };
+  });
+  if (Object.keys(tableRank).length) D.raw.tableRank = tableRank;
+  const main = D.tables.find((t) => t.comp === D.standingsComp);
+  if (main) D.standings = main.rows;
+  return { played, date: pDate };
+}
+
+/* ---------- load ---------- */
+async function load() {
+  $('loading').style.display = 'flex';
+  document.querySelectorAll('.page').forEach((s) => s.classList.remove('on'));
+  try {
+    const res = await fetch('./data/career-data.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    D = loadData(await res.json());
+    const phone = await applyPhoneProgress(D).catch(() => null);
+    const club = D.tMap.get(D.user);
+    const money = (v) => (v == null ? '' : v >= 1e6 ? ` • €${(v / 1e6).toFixed(1)}M` : ` • €${Math.round(v / 1e3)}K`);
+    const age = D.raw.liveUpdatedAt ? Math.round((Date.now() - Date.parse(D.raw.liveUpdatedAt)) / 60000) : null;
+    const fresh = phone ? ` • +${phone.played} trận trên ĐT` : D.raw.dataSource === 'save' ? ` • theo save "${D.raw.saveName || ''}"` : age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
+    $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}${money(D.raw.transferBudget)}${fresh}`;
+    $('loading').style.display = 'none';
+    $('sq-club').innerHTML = '';
+    state.clubId = D.user || D.teams[0]?.id || 0;
+    go(page);
+  } catch (err) {
+    $('loading').innerHTML = `<div>Chưa có dữ liệu (${esc(err.message)}).</div><button class="btn" onclick="load()">Thử lại</button>`;
+  }
+}
+
+/* ---------- events ---------- */
+// app feel on iPhone: no double-tap / pinch zoom
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+$('back').addEventListener('click', () => go('hub'));
+$('reload').addEventListener('click', load);
+$('hub-tiles').addEventListener('click', (e) => { const t = e.target.closest('[data-to]'); if (!t) return; if (t.dataset.fx) state.fxMode = t.dataset.fx; go(t.dataset.to); });
+$('sq-club').addEventListener('change', () => { state.clubId = Number($('sq-club').value); state.sheet = '__game'; clearSelection(); renderSquad(); });
+$('p-squad').addEventListener('click', onSquadClick);
+$('sq-sheet').addEventListener('change', () => { state.sheet = $('sq-sheet').value; clearSelection(); loadSquad(); drawSquad(); });
+$('sq-undo').addEventListener('click', () => { clearSelection(); loadSquad(); drawSquad(); });
+$('sq-commit').addEventListener('click', saveLineup);
+$('sq-view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSquadView(b.dataset.v); });
+$('sq-hub').addEventListener('click', (e) => { const r = e.target.closest('[data-info]'); if (r) openPlayer(D.pMap.get(Number(r.dataset.info))); });
+$('hub-xi').addEventListener('click', () => go('squad'));
+$('discover').addEventListener('click', () => { sendCommand({ action: 'DISCOVER_STATUS' }); toast('Đã gửi. Kết quả có sau lần đồng bộ kế tiếp.'); });
+$('p-squad').addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove, { passive: false });
+window.addEventListener('pointerup', (e) => endDrag(e, false));
+window.addEventListener('pointercancel', (e) => endDrag(e, true));
+$('ab-cancel').addEventListener('click', clearSelection);
+$('ab-info').addEventListener('click', () => { const pid = state.selected?.pid; clearSelection(); openPlayer(D.pMap.get(pid)); });
+$('fx-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.fxMode = b.dataset.m; renderFixtures(); } });
+$('fx-body').addEventListener('click', (e) => { const c = e.target.closest('[data-tb]'); if (c) { state.fxTable = Number(c.dataset.tb); renderFixtures(); } });
+$('ln-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.lnMode = b.dataset.m; renderLoans(); } });
+$('st-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.stMode = b.dataset.m; renderStats(); } });
+['p-contracts', 'p-loans', 'p-stats', 'p-market'].forEach((id) => $(id).addEventListener('click', (e) => { const r = e.target.closest('[data-info]'); if (r) openPlayer(D.pMap.get(Number(r.dataset.info))); }));
+$('mk-chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) { state.mkFilter = c.dataset.f; state.mkLimit = 60; renderMarket(); } });
+let mkT = null;
+$('mk-q').addEventListener('input', () => { clearTimeout(mkT); mkT = setTimeout(() => { state.mkLimit = 60; renderMarket(); }, 220); });
+['mk-pos', 'mk-sort'].forEach((id) => $(id).addEventListener('change', () => { state.mkLimit = 60; renderMarket(); }));
+$('mk-gender').value = localStorage.getItem('cd_gender') || 'M';
+$('mk-gender').addEventListener('change', () => { localStorage.setItem('cd_gender', $('mk-gender').value); renderMarket(); });
+$('mk-list').addEventListener('click', (e) => { if (e.target.id === 'mk-more') { state.mkLimit += 60; renderMarket(); } });
+$('sheet-bg').addEventListener('click', (e) => { if (e.target === $('sheet-bg') || e.target.closest('[data-close]')) closeSheet(); });
+$('gh-save').addEventListener('click', () => { localStorage.setItem('cd_gh_repo', $('gh-repo').value.trim() || DEFAULT_REPO); localStorage.setItem('cd_gh_token', $('gh-tok').value.trim()); toast('Đã lưu.'); flushCommandQueue(); });
+$('q-send').addEventListener('click', flushCommandQueue);
+window.addEventListener('online', () => { if (getQueue().length) flushCommandQueue(); });
+load();
+</script>
+</body>
+</html>

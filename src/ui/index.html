@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Career Deck</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="overlay-shell" class="overlay-shell">
+    <!-- Draggable Titlebar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <div class="brand-dot"></div>
+        <span class="brand-title">CAREER DECK</span>
+        <span id="file-badge" class="file-badge">Đang tải dữ liệu...</span>
+      </div>
+      <div class="titlebar-actions">
+        <button id="btn-clickthrough" class="icon-btn" title="Bật/tắt xuyên chuột (Alt+G)">
+          <span>Xuyên chuột</span>
+          <kbd id="kbd-clickthrough">Alt+G</kbd>
+        </button>
+        <button id="btn-refresh" class="icon-btn" title="Làm mới dữ liệu">↻ Làm mới</button>
+        <button id="btn-hide" class="icon-btn" title="Ẩn overlay">
+          <span>Ẩn</span>
+          <kbd id="kbd-overlay">Alt+O</kbd>
+        </button>
+        <button id="btn-quit" class="icon-btn danger" title="Thoát hoàn toàn">✕</button>
+      </div>
+    </header>
+
+    <!-- Status Banner (for errors / info) -->
+    <div id="status-banner" class="status-banner hidden"></div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="squad">Đội hình CLB</button>
+      <button class="nav-tab" data-tab="scout">Tìm kiếm &amp; Wonderkids</button>
+      <button class="nav-tab" data-tab="clubs">CLB &amp; Giải đấu</button>
+      <button class="nav-tab" data-tab="loans">Cho mượn</button>
+      <button class="nav-tab" data-tab="mobile">Mobile &amp; GitHub</button>
+      <button class="nav-tab" data-tab="settings">Cài đặt</button>
+      <div class="nav-spacer"></div>
+      <div class="gender-seg" role="group" aria-label="Lọc giới tính">
+        <span class="gender-label">Giới tính</span>
+        <button class="gender-btn" data-gender="ALL">Tất cả</button>
+        <button class="gender-btn" data-gender="M">Nam</button>
+        <button class="gender-btn" data-gender="F">Nữ</button>
+      </div>
+      <div id="pad-hint" class="pad-hint">Tay cầm: View + Menu</div>
+    </nav>
+
+    <!-- Tab: Squad -->
+    <main class="tab-body">
+      <section id="tab-squad" class="tab-panel active">
+        <div class="toolbar">
+          <div class="control-group grow">
+            <label for="club-search">Chọn câu lạc bộ</label>
+            <div class="club-picker">
+              <input id="club-search" type="text" placeholder="Gõ tên CLB (VD: Real Madrid, Arsenal, Chelsea...)" autocomplete="off" />
+              <select id="club-select"></select>
+            </div>
+          </div>
+          <div id="club-stats" class="club-stats"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="jerseyNumber">#</th>
+                <th data-sort="name">Cầu thủ</th>
+                <th data-sort="pos">Vị trí</th>
+                <th data-sort="age">Tuổi</th>
+                <th data-sort="ovr" class="sorted-desc">OVR</th>
+                <th data-sort="pot">POT</th>
+                <th data-sort="growth">+Tiềm năng</th>
+                <th data-sort="skillMoves">SM / WF</th>
+                <th data-sort="goals">Bàn / Trận</th>
+              </tr>
+            </thead>
+            <tbody id="squad-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Scout / Wonderkids -->
+      <section id="tab-scout" class="tab-panel">
+        <div class="toolbar wrap">
+          <div class="preset-row">
+            <button class="preset-btn active" data-preset="wonderkids">Wonderkids (≤21, POT ≥85)</button>
+            <button class="preset-btn" data-preset="top-pot">Top Tiềm năng (POT ≥88)</button>
+            <button class="preset-btn" data-preset="free-agents">Cầu thủ tự do</button>
+            <button class="preset-btn" data-preset="all">Tất cả cầu thủ</button>
+          </div>
+          <div class="filter-row">
+            <input id="scout-q" type="text" placeholder="Tên cầu thủ hoặc CLB..." />
+            <select id="scout-pos">
+              <option value="ALL">Mọi vị trí</option>
+              <option value="GK">GK (Thủ môn)</option>
+              <option value="DEF">DEF (Hậu vệ)</option>
+              <option value="MID">MID (Tiền vệ)</option>
+              <option value="FWD">FWD (Tiền đạo)</option>
+            </select>
+            <label class="inline-num">Tuổi ≤ <input id="scout-max-age" type="number" min="15" max="45" value="21" /></label>
+            <label class="inline-num">POT ≥ <input id="scout-min-pot" type="number" min="40" max="99" value="85" /></label>
+            <label class="inline-num">OVR ≥ <input id="scout-min-ovr" type="number" min="40" max="99" value="60" /></label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="name">Cầu thủ</th>
+                <th data-sort="teamName">CLB</th>
+                <th data-sort="pos">Vị trí</th>
+                <th data-sort="age">Tuổi</th>
+                <th data-sort="ovr">OVR</th>
+                <th data-sort="pot" class="sorted-desc">POT</th>
+                <th data-sort="growth">+Tiềm năng</th>
+                <th data-sort="skillMoves">SM / WF</th>
+              </tr>
+            </thead>
+            <tbody id="scout-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Clubs & Leagues -->
+      <section id="tab-clubs" class="tab-panel">
+        <div class="toolbar">
+          <input id="clubs-q" type="text" placeholder="Tìm tên CLB hoặc giải đấu..." />
+          <select id="league-filter">
+            <option value="ALL">Tất cả giải đấu</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="name">Câu lạc bộ</th>
+                <th data-sort="leagueName">Giải đấu</th>
+                <th data-sort="playerCount">Cầu thủ</th>
+                <th data-sort="avgOvr" class="sorted-desc">OVR TB</th>
+                <th data-sort="avgPot">POT TB</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="clubs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Loans -->
+      <section id="tab-loans" class="tab-panel">
+        <div class="toolbar wrap">
+          <div class="preset-row">
+            <button class="preset-btn loan-mode active" data-loan-mode="out">Đội tôi cho mượn đi</button>
+            <button class="preset-btn loan-mode" data-loan-mode="in">Đội tôi mượn về</button>
+            <button class="preset-btn loan-mode" data-loan-mode="all">Tất cả cầu thủ đang mượn</button>
+          </div>
+          <div class="filter-row">
+            <input id="loans-q" type="text" placeholder="Tên cầu thủ hoặc CLB..." />
+            <span id="loans-team" class="muted loans-team"></span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="name">Cầu thủ</th>
+                <th data-sort="pos">Vị trí</th>
+                <th data-sort="age">Tuổi</th>
+                <th data-sort="ovr">OVR</th>
+                <th data-sort="pot">POT</th>
+                <th data-sort="loanDelta" class="sorted-desc" title="Thay đổi OVR kể từ lần đầu overlay ghi nhận cầu thủ này đang được mượn">Tiến bộ</th>
+                <th data-sort="loanFrom">CLB chủ quản</th>
+                <th data-sort="teamName">Đang chơi cho</th>
+                <th data-sort="loanEndSort">Hết hạn</th>
+                <th data-sort="apps" title="Mùa này, tại CLB đang mượn (mọi giải)">Trận</th>
+                <th data-sort="goals">Bàn</th>
+                <th data-sort="assists">KT</th>
+                <th data-sort="avgRating" title="Điểm trung bình tại CLB đang mượn">Điểm</th>
+              </tr>
+            </thead>
+            <tbody id="loans-tbody"></tbody>
+          </table>
+        </div>
+        <div class="loans-footer">
+          <div id="loans-empty" class="loans-empty muted hidden"></div>
+          <button id="loans-more" class="btn small secondary hidden">Xem thêm 300</button>
+        </div>
+      </section>
+
+      <!-- Tab: Mobile & GitHub Sync -->
+      <section id="tab-mobile" class="tab-panel">
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>GitHub Sync (PC ↔ Mobile)</h3>
+            <label class="field-label">Repo</label>
+            <input id="gh-repo" type="text" placeholder="minhhoang140800/fc27-career" />
+
+            <label class="field-label">Branch</label>
+            <input id="gh-branch" type="text" value="main" placeholder="main" />
+
+            <label class="field-label">Token (PAT)</label>
+            <input id="gh-token" type="password" placeholder="github_pat_..." />
+
+            <label class="checkbox-row">
+              <input id="gh-autosync" type="checkbox" />
+              <span>Tự động đồng bộ &amp; nhận lệnh Mobile (15s)</span>
+            </label>
+
+            <div class="btn-row">
+              <button id="btn-gh-deploy" class="btn">🚀 Đẩy Web + Data</button>
+              <button id="btn-gh-sync" class="btn secondary">☁️ Sync ngay</button>
+            </div>
+            <p id="gh-status" class="muted">Sẵn sàng.</p>
+          </div>
+
+          <div class="settings-card">
+            <h3>Mobile Link &amp; Update</h3>
+            <div class="club-picker">
+              <input id="gh-pages-url" type="text" readonly placeholder="https://..." />
+              <button id="btn-copy-url" class="btn small">Copy</button>
+              <button id="btn-open-url" class="btn secondary small">Mở</button>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0" />
+            <h3>Career Deck <span id="app-ver">v3.0.0</span></h3>
+            <div class="btn-row">
+              <button id="btn-check-update" class="btn secondary">🔍 Kiểm tra</button>
+              <button id="btn-apply-update" class="btn hidden">⬇️ Cập nhật</button>
+            </div>
+            <p id="update-status" class="muted">GitHub Auto-Update</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Settings -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>Nguồn dữ liệu EA SPORTS FC</h3>
+            <p class="muted">Thư mục settings hiện tại: <code id="cfg-dir">...</code></p>
+            <div class="btn-row">
+              <button id="btn-pick-folder" class="btn">Chọn thư mục settings</button>
+              <button id="btn-pick-file" class="btn secondary">Chọn file lẻ...</button>
+            </div>
+            <div id="suggest-box" class="suggest-box hidden">
+              <div class="suggest-info">
+                <strong id="suggest-title">Đề xuất tự động</strong>
+                <span id="suggest-desc" class="muted"></span>
+              </div>
+              <button id="btn-use-suggested" class="btn small">Dùng đề xuất</button>
+            </div>
+            <label class="field-label">Danh sách file phát hiện được (tự lưu lựa chọn gần nhất)</label>
+            <select id="file-list-select" class="full-select"></select>
+            <label class="checkbox-row">
+              <input id="cfg-watch" type="checkbox" />
+              <span>Tự động tải lại khi game cập nhật file save / squad</span>
+            </label>
+          </div>
+
+          <div class="settings-card">
+            <h3>Phím tắt &amp; Tay cầm Overlay</h3>
+            <label class="field-label">Phím tắt ẩn/hiện Overlay</label>
+            <select id="cfg-hotkey" class="full-select">
+              <option value="Alt+O">Alt + O (Mặc định - không trùng Live Editor)</option>
+              <option value="F10">F10</option>
+              <option value="F8">F8</option>
+              <option value="Ctrl+Shift+O">Ctrl + Shift + O</option>
+              <option value="F9">F9 (Trùng phím Live Editor)</option>
+            </select>
+
+            <label class="field-label">Tổ hợp tay cầm (XInput)</label>
+            <select id="cfg-pad" class="full-select">
+              <option value="View + Menu">View + Menu (Mặc định)</option>
+              <option value="View + RB">View + RB</option>
+              <option value="LB + RB + View">LB + RB + View</option>
+              <option value="L3 + R3">L3 + R3</option>
+              <option value="Disabled">Tắt</option>
+            </select>
+
+            <label class="field-label">Độ trong suốt nền (<span id="opacity-val">94%</span>)</label>
+            <input id="cfg-opacity" type="range" min="0.55" max="1.0" step="0.02" value="0.94" />
+
+            <label class="checkbox-row">
+              <input id="cfg-tray" type="checkbox" />
+              <span>Thu nhỏ xuống khay hệ thống khi đóng</span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

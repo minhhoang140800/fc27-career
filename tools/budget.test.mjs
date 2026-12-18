@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {captureLiveBudget,startingBudget} from '../mobile/career-budget.js';
+import {selectBudgetCapture} from '../src/career-budget.mjs';
+import {createCareer,loadCareer} from '../mobile/career-engine.js';
+import {exportCareerState} from '../src/career-export.mjs';
+const state=JSON.parse(fs.readFileSync(new URL('../test-data/career-state.json',import.meta.url),'utf8'));
+const savePath=new URL('../test-data/CmMgrC20261214005700013',import.meta.url);
+state.save.mtimeMs=fs.statSync(savePath).mtimeMs;
+const stamp=Math.floor(state.save.mtimeMs/1000)*1000;
+const squad=state.players.filter(p=>p[2]===state.userTeamId);
+const live=(amount=123456789)=>`#META\t${state.userTeamId}\tReal Madrid\t21/11/2028\t5\nBG\t${amount}\nBG_META\tGetUserTransferBudget\t${stamp}\n`+squad.map(p=>`P\t${p[0]}\t${p[1]}\t${p[2]}`).join('\n');
+const capture=captureLiveBudget(live(),state,stamp);assert.equal(capture.amount,123456789);
+for(const bad of ['',-1,'NaN','Infinity',2000000001,'1.5']) assert.equal(captureLiveBudget(live(bad),state,stamp),null);
+assert.equal(captureLiveBudget(live(0),state,stamp).amount,0);
+assert.equal(captureLiveBudget(live(),{...state,userTeamId:10},stamp),null);
+assert.equal(captureLiveBudget(live(),{...state,date:20281122},stamp),null);
+assert.equal(captureLiveBudget(live(),{...state,save:{...state.save,mtimeMs:stamp+120001}},stamp),null);
+assert.equal(captureLiveBudget(live().replace(`P\t${squad[0][0]}\t`,'P\t99999999\t'),state,stamp),null);
+const remote={...state,budget:capture.amount,budgetSource:capture};
+assert.equal(startingBudget(remote),capture.amount);
+assert.equal(startingBudget({...remote,save:{...state.save,sha1:'other'}}),null);
+assert.equal(startingBudget({...remote,budget:1}),null);
+assert.equal(startingBudget({...state,budget:150000000}),null,'No unproven fallback');
+const career=createCareer(remote);assert.equal(career.progress.budget,capture.amount);
+career.progress.budget-=1000000;career.progress.transfers.push({playerId:1,fee:1000000});career.progress.date++;
+const stored=JSON.stringify(career),loaded=loadCareer(stored);
+assert.equal(JSON.stringify(loaded),stored,'Opening a saved Career preserves balance, date and transfers');
+assert.equal(loaded.budgetOrigin.amount,capture.amount);
+assert.equal(selectBudgetCapture(null,capture,state),capture,'Keep valid baseline when live file goes away');
+assert.equal(selectBudgetCapture({...capture,amount:1},capture,state),capture,'Baseline for the same save is immutable');
+assert.equal(selectBudgetCapture(null,capture,{...state,save:{...state.save,sha1:'other'}}),null);
+// Real save -> exporter -> validated budget -> new Career. Original save remains byte-identical.
+const before=fs.readFileSync(savePath), temp=fs.mkdtempSync(path.join(os.tmpdir(),'career-budget-test-')), file=path.join(temp,'live.tsv');
+try {
+  fs.writeFileSync(file,live());
+  const exported=await exportCareerState(fileURLToPath(savePath),{liveFile:file,tmpDir:temp});
+  assert.equal(exported.budget,capture.amount);assert.equal(createCareer(exported).progress.budget,capture.amount);
+  fs.writeFileSync(file,live().replace('21/11/2028','22/11/2028'));
+  assert.equal((await exportCareerState(fileURLToPath(savePath),{liveFile:file,tmpDir:temp})).budget,null);
+} finally {fs.unlinkSync(file);fs.rmdirSync(temp);}
+assert.deepEqual(fs.readFileSync(savePath),before);
+assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/const CAREER_WRITEBACK_ENABLED = false/);
+assert.match(fs.readFileSync(new URL('../mobile/career-ui.js',import.meta.url),'utf8'),/const WRITEBACK_ON = false/);
+console.log('Budget: zero/invalid values, identity/time/roster checks, cache isolation, saved-career preservation and real-save export passed.');
