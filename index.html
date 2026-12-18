@@ -1075,7 +1075,7 @@ async function load() {
     const club = D.tMap.get(D.user);
     const money = (v) => (v == null ? '' : v >= 1e6 ? ` • €${(v / 1e6).toFixed(1)}M` : ` • €${Math.round(v / 1e3)}K`);
     const age = D.raw.liveUpdatedAt ? Math.round((Date.now() - Date.parse(D.raw.liveUpdatedAt)) / 60000) : null;
-    const fresh = phone ? ` • đã chơi tiếp trên điện thoại (${phone.played} trận)` : D.raw.dataSource === 'save' ? ` • theo save "${D.raw.saveName || ''}"` : age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
+    const fresh = phone ? ` • +${phone.played} trận trên ĐT` : D.raw.dataSource === 'save' ? ` • theo save "${D.raw.saveName || ''}"` : age == null ? '' : age < 2 ? ' • vừa cập nhật' : age < 60 ? ` • ${age} phút trước` : ` • ${Math.round(age / 60)} giờ trước`;
     $('subtitle').textContent = `${club?.nm || 'Career'} • ${D.raw.inGameDate || ''}${money(D.raw.transferBudget)}${fresh}`;
     $('loading').style.display = 'none';
     $('sq-club').innerHTML = '';
