@@ -1,3 +1,4 @@
+import {decodePlaystyles} from '../mobile/career-playstyles.js';
 import {normalizeTactics,POSITION_CODES} from '../mobile/career-tactics.js';
 
 export const IQ_ROLES={1:'Goalkeeper',2:'Sweeper Keeper',3:'Fullback',4:'Wingback',5:'Falseback',6:'Attacking Wingback',7:'Defender',8:'Stopper',9:'Ball-Playing Defender',10:'Centre-Half',11:'Holding',12:'Deep-Lying Playmaker',13:'Box-to-Box',14:'Playmaker',15:'Half-Winger',16:'Winger',17:'Wide Playmaker',18:'Wide Midfielder',19:'Inside Forward',20:'Shadow Striker',21:'Target Forward',22:'False 9',23:'Poacher',24:'Advanced Forward',25:'Wide Half',26:'Classic 10',27:'Ball-Playing Keeper',28:'Inverted Wingback',29:'Wide Back',30:'Box Crasher',31:'False Winger',32:'Roaming Striker'};
@@ -53,7 +54,7 @@ export function playerMetadata(tables,teams){
  const youth=new Set((tables.career_youthplayers||[]).map(p=>p.playerid));
  const academy=new Set(teams.filter(t=>/Youth Squad|DO NOT USE|academy/i.test(t.name)).map(t=>t.teamid));
  const club=new Map((tables.teamplayerlinks||[]).map(p=>[p.playerid,p.teamid]));
- return new Map((tables.players||[]).map(p=>[p.playerid,{youth:youth.has(p.playerid)||academy.has(club.get(p.playerid)),positions:Array.from({length:7},(_,i)=>POSITION_CODES[p[`preferredposition${i+1}`]]).filter(Boolean),fcRoles:Array.from({length:9},(_,i)=>p[`role${i+1}`]).filter(v=>v>0)}]));
+ return new Map((tables.players||[]).map(p=>[p.playerid,{playstyles:decodePlaystyles(p),youth:youth.has(p.playerid)||academy.has(club.get(p.playerid)),positions:Array.from({length:7},(_,i)=>POSITION_CODES[p[`preferredposition${i+1}`]]).filter(Boolean),fcRoles:Array.from({length:9},(_,i)=>p[`role${i+1}`]).filter(v=>v>0)}]));
 }
 // Stage IDs and league IDs use different namespaces. Never resolve stage 135 as league 135.
 export function resolveCompetitionNames(live,fixtures,standings,parsed){

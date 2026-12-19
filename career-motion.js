@@ -1,6 +1,7 @@
 // Career Deck spatial engine. Steering adapted from soccer-js (MIT).
 // Copyright (c) 2026 Thiago Campos Viana. See docs/third-party/soccer-js-LICENSE.txt.
 import {skill,meanSkill,maxPlayerSpeed} from './career-skills.js';
+import {styleBoost,passingStyle,shootingStyle,controlStyle,aerialStyle,tackleStyle} from './career-playstyles.js';
 import {normalizeTactics,dutyTarget} from './career-tactics.js';
 const clamp=(v,lo=3,hi=97)=>Math.max(lo,Math.min(hi,v));
 const dist=(a,b)=>Math.hypot(a.left-b.left,a.top-b.top);
@@ -56,7 +57,7 @@ function inBox(p,user){return p.left>20&&p.left<80&&progress(p,user)<20;}
 function takePossession(s,p,action='control'){
   if(s.lastTouch!==p.user)s.lastPasser=null;
   const changed=s.lastTouch!==p.user;
-  s.owner=p.id;s.flight=null;s.lastTouch=p.user;s.action=action;s.decision=p.gk?1.25:(.9+rand(s)*.9)*(1+(70-skill(p,'reactions'))*.004);
+  s.owner=p.id;s.flight=null;s.lastTouch=p.user;s.action=action;s.decision=p.gk?1.25:(.9+rand(s)*.9)*(1+(70-skill(p,'reactions'))*.004)*(1-styleBoost(p,'firstTouch',.1));
   if(changed)s.transition={user:p.user,until:s.clock+5};
   if(p.gk)s.protectedUntil=s.clock+1.25;
   s.ball={left:p.left,top:p.top,height:0};
@@ -108,7 +109,7 @@ function movePlayers(s,dt,tactics){
     let left=p.baseLeft,top=p.baseTop;
     if(p.gk){
       const goal={left:50,top:p.user?97:3};
-      const target=interpose(s.ball,goal,clamp(dist(s.ball,goal)*.12+(p.duty==='sweeperKeeper'?3:0)+(skill(p,'gkpositioning')-70)*.025,3,p.duty==='sweeperKeeper'?13:9));
+      const target=interpose(s.ball,goal,clamp(dist(s.ball,goal)*.12+(p.duty==='sweeperKeeper'?3:0)+(skill(p,'gkpositioning')-70)*.025+styleBoost(p,'rushOut',.8),3,p.duty==='sweeperKeeper'?13:9));
       left=clamp(target.left,39,61);top=clamp(target.top,p.user?83:5,p.user?95:17);
       if(s.flight?.kind==='shot'&&s.flight.keeperId===p.id){left=s.flight.target.left;top=clamp(s.flight.target.top,p.user?83:5,p.user?95:17);}
       if(p.id===s.owner){left=p.left;top=p.top;}
@@ -146,20 +147,21 @@ function movePlayers(s,dt,tactics){
   // Decide all targets first, independent of roster iteration order.
   for(const {p,plan,left,top} of targets){
     const d=Math.hypot(left-p.left,top-p.top)||1;
-    const max=maxPlayerSpeed(p)*(p.gk?.9:1);
-    const speed=Math.min(max,d*2.8),blend=1-Math.exp(-dt*(2.7+meanSkill(p,'acceleration','agility')*.033));
+    const carrying=p.id===s.owner;
+    const max=maxPlayerSpeed(p)*(p.gk?.9:1)*(1+(carrying?styleBoost(p,'rapid',.035):0));
+    const speed=Math.min(max,d*2.8),blend=1-Math.exp(-dt*(2.7+meanSkill(p,'acceleration','agility')*.033+styleBoost(p,'quickStep',.35)+(carrying?styleBoost(p,'technical',.2):0)));
     p.vx+=((left-p.left)/d*speed-p.vx)*blend;p.vy+=((top-p.top)/d*speed-p.vy)*blend;
     p.left=clamp(p.left+p.vx*dt);p.top=clamp(p.top+p.vy*dt);
     p.workTime=(p.workTime||0)+dt;
-    p.workEffort=(p.workEffort||0)+dt*(plan.pressing==='high'?1.18:plan.pressing==='low'?.92:1)*(.85+plan.tempo*.003);
-    p.fitness=clamp((p.fitness??100)-dt*(p.gk?.005: .07+(plan.pressing==='high'?.035:0))*(1.35-skill(p,'stamina')*.008)*(.85+plan.tempo*.003),15,100);
+    p.workEffort=(p.workEffort||0)+dt*(plan.pressing==='high'?1.18:plan.pressing==='low'?.92:1)*(.85+plan.tempo*.003)*(1-styleBoost(p,'relentless',.12));
+    p.fitness=clamp((p.fitness??100)-dt*(p.gk?.005: .07+(plan.pressing==='high'?.035:0))*(1.35-skill(p,'stamina')*.008)*(.85+plan.tempo*.003)*(1-styleBoost(p,'relentless',.12)),15,100);
   }
 }
 function passOptions(s,owner){
   const plan=s.plans?.[owner.user?'user':'other']||normalizeTactics(0);
   const rivals=s.players.filter(p=>p.user!==owner.user),dir=direction(owner.user),line=offsideLine(s,owner.user);
   return s.players.filter(p=>p.user===owner.user&&p.id!==owner.id&&!p.gk&&dist(owner,p)<(owner.gk?65:53)).map(p=>{
-    const run=p.duty==='advancedForward'&&plan.buildUp!=='short'&&progress(p,owner.user)>55 ? (plan.buildUp==='counter'?7:4)*(skill(owner,'vision')/100) : 0;
+    const run=p.duty==='advancedForward'&&plan.buildUp!=='short'&&progress(p,owner.user)>55 ? (plan.buildUp==='counter'?7:4)*(skill(owner,'vision')/100)*(1+passingStyle(owner,{through:true}).lead) : 0;
     const target={left:clamp(p.left+p.vx*.3),top:clamp(p.top+p.vy*.3+dir*run)};
     let risk=0;
     for(const q of rivals){const t=projection(owner,target,q);if(t>0&&t<1.05)risk=Math.max(risk,Math.max(0,2+dist(owner,target)*t/32*5.5-lane(owner,target,q)));}
@@ -172,10 +174,11 @@ function passOptions(s,owner){
   }).sort((a,b)=>b.score-a.score);
 }
 function launchPass(s,owner,option,exempt=false,lofted=false){
-  const distance=dist(s.ball,option.target),passing=owner.gk?skill(owner,'gkkicking'):skill(owner,lofted?'crossing':distance>30?'longpassing':'shortpassing');
-  const error=(99-passing)/99*(lofted?5:2.8),target={left:clamp(option.target.left+(rand(s)-.5)*error),top:clamp(option.target.top+(rand(s)-.5)*error)};
+  const distance=dist(s.ball,option.target),throwing=owner.gk&&distance<26+styleBoost(owner,'farThrow',5),passing=owner.gk?skill(owner,throwing?'gkhandling':'gkkicking'):skill(owner,lofted?'crossing':distance>30?'longpassing':'shortpassing');
+  const effects=passingStyle(owner,{distance,lofted,keeperThrow:throwing,through:option.target.top*direction(owner.user)>owner.top*direction(owner.user)+8,throwIn:exempt&&s.action==='throwIn'});
+  const error=(99-passing)/99*(lofted?5:2.8)*(1-effects.accuracy),target={left:clamp(option.target.left+(rand(s)-.5)*error),top:clamp(option.target.top+(rand(s)-.5)*error)};
   s.flight={kind:'pass',from:owner.id,to:option.p.id,user:owner.user,target,offside:!exempt&&option.offside,
-    speed:(lofted?24:28)+passing*.055,lofted,travel:0,length:dist(s.ball,target)};
+    delivery:throwing?'throw':'kick',speed:((lofted?24:28)+passing*.055)*(1+effects.speed),lofted,travel:0,length:dist(s.ball,target)};
   s.owner=null;s.lastTouch=owner.user;s.stats.passes++;s.stats.passDistance=(s.stats.passDistance||0)+distance;s.action=owner.gk?'distribution':lofted?'cross':'pass';
 }
 function shoot(s,owner,penalty=false,method='foot'){
@@ -184,14 +187,16 @@ function shoot(s,owner,penalty=false,method='foot'){
   const avg=ps=>ps.reduce((a,p)=>a+(p.ovr||70),0)/Math.max(1,ps.length);
   const angle=Math.abs(owner.left-50),quality=Math.exp((avg(team)-avg(other))/18);
   const finishing=method==='header'?meanSkill(owner,'headingaccuracy','jumping','composure'):method==='volley'?meanSkill(owner,'volleys','composure'):method==='freeKick'?meanSkill(owner,'freekickaccuracy','curve','composure'):meanSkill(owner,distance>22?'longshots':'finishing','composure'),keeping=keeper?meanSkill(keeper,'gkreflexes','gkdiving','gkpositioning'):30;
+  const effects=shootingStyle(owner,{method:penalty?'penalty':method,distance,angle,keeperDistance:keeper?dist(owner,keeper):99});
+  const keeperBonus=keeper?styleBoost(keeper,distance<16?'footwork':'farReach',3):0;
   const real=owner.skillSource==='save';
-  const xG=penalty ? clamp(.76+(skill(owner,'penalties')-70)*.003-(keeping-70)*.001,.5,.92) : clamp((.42-distance*.007-angle*.002+(finishing-keeping)*.002)*(real?1:quality),.015,.54);
+  const xG=penalty ? clamp(.76+(skill(owner,'penalties')-70)*.003-(keeping-70)*.001,.5,.92) : clamp((.42-distance*.007-angle*.002+(finishing-keeping-keeperBonus)*.002+effects.quality)*(real?1:quality),.015,.54);
   const outcome=rand(s)<xG?'goal':rand(s)<.62&&keeper?'save':'miss';
   let target={left:outcome==='miss'?(rand(s)<.5?33:67):clamp(50+(rand(s)-.5)*12,44,56),top:goalLine(owner.user)};
   if(outcome==='save')target={left:clamp(target.left,keeper.left-5,keeper.left+5),
     top:clamp(owner.user?Math.min(keeper.top,owner.top-1):Math.max(keeper.top,owner.top+1),5,95)};
   const assist=find(s,s.lastPasser);
-  s.flight={kind:'shot',from:owner.id,user:owner.user,target,speed:34+skill(owner,'shotpower')*.114,outcome,keeperId:keeper?.id??null,
+  s.flight={kind:'shot',from:owner.id,user:owner.user,target,speed:(34+skill(owner,'shotpower')*.114)*(1+effects.power),outcome,keeperId:keeper?.id??null,
     xG,shooterName:owner.name,assistId:assist?.user===owner.user&&assist.id!==owner.id?assist.id:null};
   s.owner=null;s.lastTouch=owner.user;s.action='shot';s.header=null;emit(s,'shot',owner.user,owner,{xG,left:owner.left,top:owner.top,method});
 }
@@ -202,7 +207,7 @@ function finishShot(s,f){
     s.flight=null;s.owner=null;s.lastPasser=null;s.hold=1.2;s.restart={type:'kickoff',user:!f.user};s.action='goal';
   }else if(f.outcome==='save'&&keeper){
     keeper.left=s.ball.left;keeper.top=s.ball.top;keeper.vx=keeper.vy=0;emit(s,'save',keeper.user,keeper);
-    if(rand(s)<clamp(.24+(70-skill(keeper,'gkhandling'))*.004,.08,.48)){
+    if(rand(s)<clamp(.24+(70-skill(keeper,'gkhandling'))*.004-styleBoost(keeper,'deflector',.045),.08,.48)){
       s.flight={kind:'deflection',from:keeper.id,user:f.user,target:{left:s.ball.left<50?36:64,top:goalLine(f.user)},speed:20};
       s.lastTouch=keeper.user;s.action='parry';
     }else{takePossession(s,keeper,'save');s.lastPasser=null;}
@@ -213,8 +218,8 @@ function tickFlight(s,dt){
   s.ball.left+=(f.target.left-s.ball.left)*ratio;s.ball.top+=(f.target.top-s.ball.top)*ratio;
   f.travel=(f.travel||0)+Math.min(step,d);s.ball.height=f.lofted?Math.sin(Math.PI*Math.min(1,f.travel/(f.length||1)))*5:0;
   if(f.kind==='shot') {
-    const blocker=s.players.find(p=>p.user!==f.user&&!p.gk&&lane(previous,s.ball,p)<1.1&&projection(previous,s.ball,p)>=0&&projection(previous,s.ball,p)<=1);
-    if(blocker&&rand(s)<.25+meanSkill(blocker,'defensiveawareness','reactions')*.003){
+    const blocker=s.players.find(p=>p.user!==f.user&&!p.gk&&lane(previous,s.ball,p)<1.1+styleBoost(p,'block',.15)&&projection(previous,s.ball,p)>=0&&projection(previous,s.ball,p)<=1);
+    if(blocker&&rand(s)<.25+meanSkill(blocker,'defensiveawareness','reactions')*.003+styleBoost(blocker,'block',.06)){
       emit(s,'block',blocker.user,blocker);s.lastTouch=blocker.user;s.action='block';
       s.flight={kind:'deflection',from:blocker.id,user:f.user,target:{left:s.ball.left<50?34:66,top:goalLine(f.user)},speed:24};return;
     }
@@ -222,7 +227,7 @@ function tickFlight(s,dt){
   if(f.kind==='pass'){
     if(f.lofted&&d<=step){
       const candidates=s.players.filter(p=>p.id!==f.from&&dist(p,s.ball)<4&&(!p.gk||inBox(p,p.user)));
-      const rated=candidates.map(p=>({p,value:(p.gk?meanSkill(p,'gkhandling','gkpositioning'):meanSkill(p,'headingaccuracy','jumping','strength'))-dist(p,s.ball)*5+rand(s)*15})).sort((a,b)=>b.value-a.value);
+      const rated=candidates.map(p=>({p,value:(p.gk?meanSkill(p,'gkhandling','gkpositioning'):meanSkill(p,'headingaccuracy','jumping','strength'))+aerialStyle(p,p.user!==f.user)-dist(p,s.ball)*5+rand(s)*15})).sort((a,b)=>b.value-a.value);
       const winner=rated[0]?.p;
       if(winner){
         if(f.offside&&winner.id===f.to){emit(s,'offside',f.user,winner);awardRestart(s,'freeKick',!f.user,winner);return;}
@@ -232,14 +237,14 @@ function tickFlight(s,dt){
       }else{s.flight=null;s.owner=null;s.action='loose';}
       return;
     }
-    const hits=s.players.filter(p=>p.id!==f.from&&p.user!==f.user&&(!p.gk||inBox(p,p.user))&&s.ball.height<1.8&&lane(previous,s.ball,p)<(p.gk?1.3+skill(p,'gkhandling')*.01: .85+skill(p,'interceptions')*.01))
+    const hits=s.players.filter(p=>p.id!==f.from&&p.user!==f.user&&(!p.gk||inBox(p,p.user))&&s.ball.height<1.8&&lane(previous,s.ball,p)<(p.gk?1.3+skill(p,'gkhandling')*.01: .85+skill(p,'interceptions')*.01+styleBoost(p,'intercept',.12)))
       .sort((a,b)=>projection(previous,s.ball,a)-projection(previous,s.ball,b));
     if(hits[0]){takePossession(s,hits[0],'interception');s.stats.interceptions++;return;}
     if(d<=step){
       const recipient=find(s,f.to);
       if(f.offside&&recipient&&dist(recipient,s.ball)<4){emit(s,'offside',f.user,recipient);awardRestart(s,'freeKick',!f.user,recipient);return;}
       s.flight=null;
-      if(recipient&&dist(recipient,s.ball)<2.5+skill(recipient,'ballcontrol')*.021){takePossession(s,recipient);s.lastPasser=f.from;}
+      if(recipient&&dist(recipient,s.ball)<2.5+skill(recipient,'ballcontrol')*.021+styleBoost(recipient,'firstTouch',.2)){takePossession(s,recipient);s.lastPasser=f.from;}
       else{s.owner=null;s.lastPasser=null;s.action='loose';}
     }
   }else if(d<=step){
@@ -283,9 +288,9 @@ export function tickMotion(s,dt=.1,tactic=0){
   const opponents=s.players.filter(p=>p.user!==owner.user&&!p.gk);
   const challenger=opponents.slice().sort((a,b)=>dist(a,owner)-dist(b,owner))[0],pressure=challenger?dist(challenger,owner):100;
   const late=challenger&&(challenger.top-owner.top)*direction(owner.user)<-1;
-  const tackle=challenger?meanSkill(challenger,late?'slidingtackle':'standingtackle','interceptions','strength'):0,control=meanSkill(owner,'dribbling','ballcontrol','balance');
-  if(!owner.gk&&s.clock>=(s.protectedUntil||0)&&pressure<2.6&&rand(s)<dt*.55*Math.exp((tackle-control)/35)){
-    if(rand(s)<clamp(.18+(challenger?skill(challenger,'aggression')-skill(challenger,'standingtackle'):0)*.002,.05,.4)){
+  const tackle=challenger?meanSkill(challenger,late?'slidingtackle':'standingtackle','interceptions','strength')+tackleStyle(challenger,late):0,control=meanSkill(owner,'dribbling','ballcontrol','balance')+controlStyle(owner,pressure<4);
+  if(!owner.gk&&s.clock>=(s.protectedUntil||0)&&pressure<2.6+styleBoost(challenger,'jockey',.12)&&rand(s)<dt*.55*Math.exp((tackle-control)/35)){
+    if(rand(s)<clamp(.18+(challenger?skill(challenger,'aggression')-skill(challenger,'standingtackle'):0)*.002-styleBoost(challenger,late?'slideTackle':'anticipate',.025),.05,.4)){
       s.stats.fouls++;emit(s,'foul',challenger.user,challenger,{victimId:owner.id,victimName:owner.name});
       awardRestart(s,inBox(owner,!owner.user)?'penalty':'freeKick',owner.user,owner);
     }else{takePossession(s,challenger,'tackle');s.stats.tackles++;}return s;

@@ -1,13 +1,13 @@
 {
   "name": "career-deck",
   "productName": "Career Deck",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Career Deck - EA SPORTS FC 27 Overlay & Mobile Companion",
   "repository": "https://github.com/minhhoang140800/fc27-career.git",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node tools/github-sync.test.cjs && node tools/career-v4.test.mjs && node tools/budget-capture.test.mjs && node tools/skills-export.test.mjs && node tools/budget.test.mjs && node mobile/career-season.test.mjs && node mobile/career-skills.test.mjs && node mobile/career-motion.test.mjs && node mobile/career-unified.test.mjs && node mobile/career-parallel.test.mjs && node mobile/career-engine.test.mjs && node src/career-message-text.test.mjs && node tools/selftest.mjs && node src/career-stats.test.mjs && node src/career-date.test.mjs && node src/career-condition.test.mjs && node src/career-messages.test.mjs",
+    "test": "node tools/github-sync.test.cjs && node tools/career-v4.test.mjs && node tools/budget-capture.test.mjs && node tools/skills-export.test.mjs && node tools/budget.test.mjs && node mobile/career-season.test.mjs && node mobile/career-skills.test.mjs && node mobile/career-playstyles.test.mjs && node mobile/career-motion.test.mjs && node mobile/career-unified.test.mjs && node mobile/career-parallel.test.mjs && node mobile/career-engine.test.mjs && node src/career-message-text.test.mjs && node tools/selftest.mjs && node src/career-stats.test.mjs && node src/career-date.test.mjs && node src/career-condition.test.mjs && node src/career-messages.test.mjs",
     "selftest": "node tools/selftest.mjs",
     "preview": "node tools/preview.mjs",
     "export:project": "node tools/export-project.mjs"

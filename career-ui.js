@@ -1,3 +1,4 @@
+import {PLAYSTYLES,STYLE_NAMES} from './career-playstyles.js';
 // Career Deck – play the FC 27 career on the phone (UI). Logic lives in career-engine.js.
 import {branchKey,messageKey,canPlayPosition,isAcademy,compareHub,COMPETITIONS,mergeReferenceData} from './career-data.js';
 import {localizeMail} from './career-mail.js';
@@ -106,7 +107,7 @@ async function load(forceRemote = false) {
   const saved = await kvGet('career').catch(() => null);
   let local = null; try { local = saved ? E.loadCareer(JSON.parse(saved)) : null; } catch {}
   let reference=remote;
-  if(local&&!forceRemote&&local.referenceSchema!==4&&remote?.save?.sha1!==local.base?.sha1){
+  if(local&&!forceRemote&&local.referenceSchema!==5&&remote?.save?.sha1!==local.base?.sha1){
     const list=await readRepoJson('data/career-saves.json');
     const own=list?.saves?.find(s=>s.file===local.base?.file&&s.sha1===local.base?.sha1);
     if(own?.snapshot){const found=await readRepoJson(own.snapshot);if(found?.save?.sha1===local.base.sha1)reference=found;}
@@ -117,7 +118,7 @@ async function load(forceRemote = false) {
     if (local) await kvSet('archive-' + Date.now(), JSON.stringify(local));
     S = remote; C = E.createCareer(remote); C.mode = 'parallel'; S = C; persist();
   }
-  if(C)mergeReferenceData(C,reference);
+  if(C){mergeReferenceData(C,reference);E.hydrateMatchPlaystyles(C);}
   if (!S) { $('loading').textContent = 'Chưa có dữ liệu Career. Mở app Career Deck trên PC (có save Career FC 27) để gửi lên.'; return; }
   $('loading').style.display = 'none';
   // buttons on the main page's next-match card: career.html?act=match | day
@@ -260,10 +261,20 @@ const PITCH_LINES = '<i class="ln" style="inset:3% 5%"></i><i class="ln" style="
 const idAt = (L, k) => (k.kind === 'slot' ? L.slots[k.i].playerid : k.kind === 'sub' ? L.subs[k.i] : L.reserves[k.i]);
 const setAt = (L, k, id) => { if (k.kind === 'slot') L.slots[k.i].playerid = id; else if (k.kind === 'sub') L.subs[k.i] = id; else L.reserves[k.i] = id; };
 function board(host,L,opts={}){
- let pick=null;
+ let pick=null,holdTimer=null,holdOrigin=null,suppressClickUntil=0;
+ const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
+ host.onpointerdown=e=>{
+  cancelHold();if(!e.isPrimary||e.button!==0)return;const t=e.target.closest('[data-k]');if(!t)return;
+  holdOrigin={x:e.clientX,y:e.clientY};
+  const id=idAt(L,{kind:t.dataset.k,i:Number(t.dataset.i)});
+  holdTimer=setTimeout(()=>{holdTimer=null;suppressClickUntil=Date.now()+1000;pick=null;host.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));playerSheet(id);},550);
+ };
+ host.onpointermove=e=>{if(holdOrigin&&Math.hypot(e.clientX-holdOrigin.x,e.clientY-holdOrigin.y)>10)cancelHold();};
+ host.onpointerup=host.onpointercancel=host.onpointerleave=cancelHold;
  const tokens=(kind,list)=>`<div class="bgrid">${(list||[]).map((id,i)=>`<button class="btok" data-k="${kind}" data-i="${i}">${benchHTML(id)}</button>`).join('')}</div>`;
  const draw=()=>{host.innerHTML=`<div class="pitch-zoom"><div class="spitch">${PITCH_LINES}${L.slots.map((x,i)=>{const q=slotXY(x);return `<button class="stok" data-k="slot" data-i="${i}" style="left:${q.left}%;top:${q.top}%">${tokHTML(x.playerid,POS_CODE[x.posId])}</button>`}).join('')}</div></div><h3 class="bench-title">Dự bị</h3>${tokens('sub',L.subs)}${opts.reserves===false?'':`<h3 class="bench-title">Dự phòng</h3>${tokens('res',L.reserves)}`}`;};
  host.onclick=e=>{
+  if(Date.now()<suppressClickUntil){e.preventDefault();return;}
   const t=e.target.closest('[data-k]');if(!t)return;
   const k={kind:t.dataset.k,i:Number(t.dataset.i)};
   if(!pick){pick=k;t.classList.add('sel');return;}
@@ -272,7 +283,7 @@ function board(host,L,opts={}){
   if(opts.onPair){const r=opts.onPair(pick,k,a,b);if(r!==true){pick=null;draw();return;}}
   setAt(L,pick,b);setAt(L,k,a);pick=null;draw();opts.onChange?.();
  };
- host.oncontextmenu=e=>{const t=e.target.closest('[data-k]');if(t){e.preventDefault();playerSheet(idAt(L,{kind:t.dataset.k,i:Number(t.dataset.i)}));}};
+ host.oncontextmenu=e=>{const t=e.target.closest('[data-k]');if(t){e.preventDefault();cancelHold();if(Date.now()<suppressClickUntil)return;playerSheet(idAt(L,{kind:t.dataset.k,i:Number(t.dataset.i)}));}};
  draw();
 }
 // the phone line-up is also the main page's Team sheet (index.html reads it from IndexedDB)
@@ -325,7 +336,9 @@ function openTacticsEditor(match=null) {
 
 function playerSkillsHTML(id) {
   const values=unpackSkills(playerRow(id)?.[17],C.skillSchema),count=Object.keys(values).length;
-  return `<details class="skill-details"><summary>Kỹ năng từ save FC27 · ${count}/${SKILL_KEYS.length}</summary>${count?`<div class="skill-grid">${SKILL_KEYS.map((k,i)=>`<div><span>${SKILL_LABELS[i]}</span><b>${values[k]??'—'}</b></div>`).join('')}</div>`:'<div class="muted sm">Chưa có chỉ số kỹ năng trong dữ liệu này. Engine đang dùng giá trị dự phòng từ OVR; hãy đồng bộ save PC đã cập nhật.</div>'}</details>`;
+  const styles=playerRow(id)?.[18]?.playstyles;
+  const badges=styles?Object.entries(styles.styles).map(([key,level])=>`<span class="chip"${level===2?' style="color:#f0cc68"':''}>${esc(STYLE_NAMES[PLAYSTYLES.indexOf(key)]||key)}${level===2?'+':''}</span>`).join(''):'<span class="muted sm">Chưa có dữ liệu PlayStyle từ save</span>';
+  return `<div class="card"><b>PlayStyles</b><div class="chips">${badges||'—'}</div></div><details class="skill-details"><summary>Kỹ năng từ save FC27 · ${count}/${SKILL_KEYS.length}</summary>${count?`<div class="skill-grid">${SKILL_KEYS.map((k,i)=>`<div><span>${SKILL_LABELS[i]}</span><b>${values[k]??'—'}</b></div>`).join('')}</div>`:'<div class="muted sm">Chưa có chỉ số kỹ năng trong dữ liệu này. Engine đang dùng giá trị dự phòng từ OVR; hãy đồng bộ save PC đã cập nhật.</div>'}</details>`;
 }
 
 /* ---------- pre-match: set the line-up once ---------- */
@@ -828,7 +841,7 @@ function renderInbox() {
 /* ---------- sync ---------- */
 async function renderSync() {
   const archives = await archiveList();
-  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v4.0.1</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><button class="btn ghost" id="branch-original">Mở lại save gốc đang chọn</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v4.0.2</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><button class="btn ghost" id="branch-original">Mở lại save gốc đang chọn</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
   <div class="card stack"><b>Kỹ năng từ save FC27</b><span>${C.players.filter(p=>Array.isArray(p[17])&&p[17].some(v=>typeof v==='number')).length}/${C.players.length} cầu thủ có kỹ năng</span><button class="btn ghost" id="skills-import" ${latestRemote?.skillSchema&&latestRemote.userTeamId===C.userTeamId?'':'disabled'}>Nạp kỹ năng từ save PC mới nhất</button></div>
   <div class="card stack"><b>Lịch sử mùa giải</b>${(C.seasonHistory||[]).map((h,i)=>`<button class="li task" data-history="${i}">${h.year}/${h.year+1} ›</button>`).join('') || '<span class="muted">Chưa có mùa đã kết thúc</span>'}</div>
   <div class="card stack"><b>Tùy chỉnh</b><label>Màu nhấn<select id="pref-accent"><option value="teal">Xanh ngọc</option><option value="blue">Xanh dương</option><option value="violet">Tím</option></select></label><label>Ngân sách Career (triệu €)<input id="pref-budget" type="number" min="0" max="10000" value="${C.progress.budget == null ? '' : C.progress.budget/1e6}"></label><button class="btn ghost" id="prefs-save">Lưu tùy chỉnh</button></div>

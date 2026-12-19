@@ -8,6 +8,7 @@ import {readEaFile} from 'eafc-db-kit';
 import {readCareerSave} from '../src/career-save.mjs';
 import {exportCareerState} from '../src/career-export.mjs';
 import {SKILL_KEYS,mergeSkillData,unpackSkills,packSkills,skill} from '../mobile/career-skills.js';
+import {decodePlaystyles} from '../mobile/career-playstyles.js';
 import {createCareer} from '../mobile/career-engine.js';
 const file=new URL('../test-data/CmMgrC20261214005700013',import.meta.url),original=fs.readFileSync(file),hash=()=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),before=hash();
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'career-skills-')),rawPath=path.join(temp,'raw');
@@ -16,8 +17,8 @@ try{
  const db=await readEaFile(rawPath,{version:'FC 27',kind:'career',tables:['players']});
  const records=new Map(db.databases.flatMap(d=>d.tables||[]).filter(t=>t.name==='players').flatMap(t=>t.records||[]).map(p=>[p.playerid,p]));
  const state=await exportCareerState(fileURLToPath(file),{tmpDir:temp,liveFile:new URL('../test-data/overlay_live.tsv',import.meta.url)});
- assert.equal(state.exportSchema,4);assert.equal(state.skillSchema.length,34);
- for(const p of state.players){const raw=records.get(p[0]);assert(raw);SKILL_KEYS.forEach((key,i)=>assert.equal(p[17][i],raw[key],`${p[0]} ${key}`));}
+ assert.equal(state.exportSchema,5);assert.equal(state.skillSchema.length,34);
+ for(const p of state.players){const raw=records.get(p[0]);assert(raw);assert.deepEqual(p[18].playstyles,decodePlaystyles(raw),`PlayStyles ${p[0]}`);SKILL_KEYS.forEach((key,i)=>assert.equal(p[17][i],raw[key],`${p[0]} ${key}`));}
  const mbappe=state.players.find(p=>p[0]===231747),keeper=state.players.find(p=>p[0]===192119);
  assert.equal(unpackSkills(mbappe[17]).sprintspeed,96);assert.equal(unpackSkills(mbappe[17]).finishing,95);assert.equal(unpackSkills(keeper[17]).gkreflexes,90);
  const legacy=structuredClone(state);delete legacy.skillSchema;for(const p of legacy.players)p.length=17;

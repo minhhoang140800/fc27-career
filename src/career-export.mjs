@@ -12,7 +12,7 @@ import { readTrueDate } from './career-date.mjs';
 import { readCondition } from './career-condition.mjs';
 import { parseFcFile } from './save-service.mjs';
 import {SKILL_KEYS} from '../mobile/career-skills.js';
-export const CAREER_EXPORT_SCHEMA=4;
+export const CAREER_EXPORT_SCHEMA=5;
 
 export function settingsDir() {
   return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EA SPORTS FC 27', 'settings');

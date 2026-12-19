@@ -77,7 +77,16 @@ export function loadCareer(json) {
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
   hydrateLoanFlags(career);
   importReadHistory(career);
+  hydrateMatchPlaystyles(career);
   return career;
+}
+
+export function hydrateMatchPlaystyles(career){
+ const match=career.activeMatch;if(!match)return;
+ const profiles=new Map((career.players||[]).map(p=>[p[0],p[18]?.playstyles]));
+ for(const p of [...(match.home?.lineup||[]),...(match.home?.bench||[]),...(match.away?.lineup||[]),...(match.away?.bench||[]),...(match.motion?.players||[])]){
+  const profile=profiles.get(p.id);if(profile)p.playstyles={...profile.styles};
+ }
 }
 
 const isUser = (career, f) => f[7] === career.userTeamId || f[8] === career.userTeamId;
@@ -160,7 +169,7 @@ export function advanceToNextMatch(career) {
 function playerSnapshot(p,career) {
   const fitness = p[13] ?? 100, morale = p[14] ?? 70;
   const skills=unpackSkills(p[17],career.skillSchema);
-  return { id: p[0], name: p[1], group: p[4], position: p[3], fitness, morale, ovr: p[6], skills,
+  return { id: p[0], name: p[1], group: p[4], position: p[3], fitness, morale, ovr: p[6], skills, playstyles:{...(p[18]?.playstyles?.styles||{})},
     skillSource:Object.keys(skills).length?'save':'estimated' };
 }
 

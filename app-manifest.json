@@ -1,6 +1,6 @@
 {
   "name": "Career Deck",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "repo": "minhhoang140800/fc27-career",
   "branch": "main",
   "files": [
@@ -97,6 +97,9 @@
     "tools/github-sync.test.cjs",
     "mobile/career-finance.js",
     "mobile/career-competitions.js",
-    "mobile/career-mail.js"
+    "mobile/career-mail.js",
+    "mobile/career-playstyles.js",
+    "mobile/career-playstyles.test.mjs",
+    "docs/playstyles.md"
   ]
 }
