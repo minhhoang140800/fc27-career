@@ -1,3 +1,4 @@
+import {captureChanges,recordChanges,restoreChanges,historyKey} from './career-history.js';
 import {PLAYSTYLES,STYLE_NAMES} from './career-playstyles.js';
 // Career Deck – play the FC 27 career on the phone (UI). Logic lives in career-engine.js.
 import {branchKey,messageKey,canPlayPosition,isAcademy,compareHub,COMPETITIONS,mergeReferenceData} from './career-data.js';
@@ -39,12 +40,25 @@ async function kvGet(k) { const db = await idb(); return new Promise((res) => { 
 async function kvSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => {db.close();res(true);}; t.onerror = () => {db.close();rej(t.error);}; }); }
 let saveTimer = null;
 let writeQueue = Promise.resolve();
-function flushCareer() {
-  if (!C) return Promise.resolve();
-  C.localSavedAt = Date.now();
-  const data = JSON.stringify(C),key=branchKey(C);
-  writeQueue = writeQueue.catch(() => {}).then(() => Promise.all([kvSet('career', data),kvSet(key, data)]));
-  return writeQueue.then(() => { if ($('top-sync')) $('top-sync').textContent = 'Đã lưu máy'; }).catch(e => { toast('Lưu thất bại: ' + e.message); throw e; });
+let historyWriting=false;
+let trackedBranch=null,trackedChanges=null;
+async function writeCareerAndHistory(data,key,history){
+ const db=await idb();return new Promise((resolve,reject)=>{const tx=db.transaction('kv','readwrite'),store=tx.objectStore('kv');store.put(data,'career');store.put(data,key);store.put(history,'history:'+key);tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||Error('Không lưu được Career'));};});
+}
+function flushCareer(name){
+ if(!C)return Promise.resolve();
+ if(historyWriting)return writeQueue;
+ C.localSavedAt=Date.now();const data=JSON.stringify(C),key=branchKey(C),next=captureChanges(C),identity={base:C.base,save:C.save};
+ writeQueue=writeQueue.catch(()=>{}).then(async()=>{
+  let history=await kvGet('history:'+key);
+  if(trackedBranch!==key){
+   const stored=await kvGet(key);let previous=null;try{previous=stored?JSON.parse(stored):null;}catch{}
+   trackedBranch=key;trackedChanges=previous&&branchKey(previous)===key?captureChanges(previous):next;
+  }
+  history=recordChanges(history,identity,trackedChanges,next,name);
+  await writeCareerAndHistory(data,key,history);trackedChanges=next;
+ });
+ return writeQueue.then(()=>{if($('top-sync'))$('top-sync').textContent='Đã lưu máy';}).catch(e=>{toast('Lưu thất bại: '+e.message);throw e;});
 }
 const persist = () => { clearTimeout(saveTimer); if ($('top-sync')) $('top-sync').textContent = 'Đang lưu'; saveTimer = setTimeout(() => flushCareer().catch(() => {}), 300); };
 
@@ -638,11 +652,11 @@ function renderFinance(){
   body=`<div class="card"><div class="h2">Giao dịch Career</div>${f.rows.map(t=>row(esc(nameOf(t.playerId)),`${t.kind==='sale'?'Bán cho':'Mua từ'} ${esc(teamName(t.otherTeamId))}`,t.amount,t.date)).join('')||'<span class="muted sm">Chưa có giao dịch</span>'}</div>`;
   if(f.notices.length)body+=`<div class="card"><div class="h2">Thông báo trong save PC</div>${f.notices.map(t=>row(esc(nameOf(t.playerId)),`${esc(teamName(t.otherTeamId))} · Giá bán ${fm(t.gross)}`,t.allocation??t.gross,t.date)).join('')}</div>`;
  }else{
-  body=`<div class="card stack"><div class="finance-metrics">${metric('Khả dụng',fm(f.balance))}${metric('Ngân sách gốc',fm(f.opening))}${metric('Thu sau mốc gốc',fm(f.income))}${metric('Chi sau mốc gốc',fm(f.expenses))}${metric('Điều chỉnh khác',f.adjustments==null?'—':signed(f.adjustments))}</div><button class="btn ghost" id="finance-settings">Điều chỉnh ngân sách</button><button class="btn" id="finance-market">Mở thị trường</button></div>`;
+  body=`<div class="card stack"><div class="finance-metrics">${metric('Khả dụng',fm(f.balance))}${metric('Ngân sách gốc',fm(f.opening))}${metric('Thu sau mốc gốc',fm(f.income))}${metric('Chi sau mốc gốc',fm(f.expenses))}${metric('Điều chỉnh khác',f.adjustments==null?'—':signed(f.adjustments))}</div><button class="btn" id="finance-market">Mở thị trường</button></div>`;
  }
  $('p-finance').innerHTML=`<div class="row sb"><button class="btn ghost" id="finance-back">‹ CLB</button><b>Tài chính</b></div><div class="seg" id="finance-tabs">${[['overview','Tổng quan'],['history','Giao dịch'],['budget','Ngân sách']].map(([key,label])=>`<button data-finance="${key}" class="${financeTab===key?'on':''}">${label}</button>`).join('')}</div>${body}`;
  $('finance-tabs').onclick=e=>{const b=e.target.closest('[data-finance]');if(b){financeTab=b.dataset.finance;renderFinance();}};
- $('finance-back').onclick=()=>go('home');$('finance-settings')?.addEventListener('click',()=>go('sync'));$('finance-market')?.addEventListener('click',()=>go('transfer'));
+ $('finance-back').onclick=()=>go('home');$('finance-market')?.addEventListener('click',()=>go('transfer'));
 }
 
 /* ---------- competitions ---------- */
@@ -741,7 +755,7 @@ function playerSheet(id) {
     ${p.con?`<div class="muted sm">Hợp đồng ${p.con}</div>`:''}${p.loan?`<div class="chip">${p.loanFrom===S.userTeamId?'Đang cho mượn':'Đang mượn'} · ${esc(teamName(p.loanFrom))}</div>`:''}${p.meta?.squadRole?`<div class="chip">${esc(lang()==='en'?p.meta.squadRole.name:({1:'Trụ cột',2:'Quan trọng',3:'Luân phiên',4:'Dự bị',5:'Triển vọng'}[p.meta.squadRole.id]||p.meta.squadRole.name))}</div>`:''}${p.meta?.positions?.length?`<div class="muted sm">${p.meta.positions.map(esc).join(' · ')}</div>`:''}${playerSkillsHTML(id)}
     ${mine ? `<div class="h2">Mùa giải này</div><div class="stats">${cell(st.apps, 'Trận')}${cell(st.min, 'Phút')}${cell(st.avg != null ? st.avg.toFixed(1) : '–', 'Điểm TB')}${cell(st.motm, 'Hay nhất')}
       ${gk ? cell(st.cs, 'Sạch lưới') + cell(st.saves, 'Cứu thua') : cell(st.g, 'Bàn thắng') + cell(st.a, 'Kiến tạo')}${cell(st.y, 'Thẻ vàng')}${cell(st.r, 'Thẻ đỏ')}</div>
-      <div class="h2">Tình trạng</div><span class="muted sm">Thể lực ${p.fit??'–'}%</span>${bar(p.mor, 'Tinh thần')}${bar(p.form, 'Phong độ')}${p.inj ? '<div style="color:var(--bad)">✚ Đang chấn thương</div>' : ''}
+      <div class="h2">Tình trạng</div><span class="muted sm">Thể lực ${p.fit==null?'–':Math.round(p.fit)}%</span>${bar(p.mor, 'Tinh thần')}${bar(p.form, 'Phong độ')}${p.inj ? '<div style="color:var(--bad)">✚ Đang chấn thương</div>' : ''}
       ${p.loan?'':'<button class="btn ghost" id="ps-sell">Nhận đề nghị mua</button>'}` : `
       <label class="muted sm">Giá hỏi mua (triệu €)</label><input id="ps-fee" type="number" inputmode="decimal" value="${(value / 1e6).toFixed(1)}">
       <button class="btn" id="ps-bid">Gửi đề nghị mua</button>
@@ -840,20 +854,27 @@ function renderInbox() {
 
 /* ---------- sync ---------- */
 async function renderSync() {
-  const archives = await archiveList();
-  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v4.0.2</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><button class="btn ghost" id="branch-new">Tạo nhánh từ save PC mới nhất</button><button class="btn ghost" id="branch-original">Mở lại save gốc đang chọn</button><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  const careerAtRender=C;
+  await flushCareer();
+  const archives = await archiveList(),history=await kvGet(historyKey(C));
+  if(C!==careerAtRender||page!=='sync')return;
+  const undo=history?.undo?.at(-1),redo=history?.redo?.at(-1);
+  $('p-sync').innerHTML = `<div class="card stack"><div class="row sb"><b>Career song song</b><span class="chip">v4.0.3</span></div><span>${esc(C.save?.name || C.userTeamName)} · ${fmtDate(C.progress.date)}</span><span class="muted sm">Lưu trên thiết bị · Ghi về FC 27 đang tắt</span><div class="grid2"><button class="btn" id="backup-out">Xuất bản sao</button><button class="btn ghost" id="backup-in">Nhập bản sao</button></div><input type="file" id="backup-file" accept=".json,application/json" hidden><details><summary>Các nhánh đã lưu (${archives.length})</summary>${archives.map(a=>`<button class="li task" data-archive="${esc(a.key)}">${esc(a.name)} · ${fmtDate(a.date)}</button>`).join('')}</details></div>
+  <div class="card stack"><b>Hoàn tác thay đổi</b><span class="muted sm">${undo?'Gần nhất: '+esc(undo.name):'Chưa có thay đổi để hoàn tác'}</span><div class="grid2"><button class="btn ghost" id="changes-undo" ${!undo||C.activeMatch?'disabled':''}>Hoàn tác</button><button class="btn ghost" id="changes-redo" ${!redo||C.activeMatch?'disabled':''}>Làm lại</button></div><button class="btn ghost" id="changes-reset" ${C.activeMatch?'disabled':''}>Hủy mọi thay đổi của Career này</button></div>
   <div class="card stack"><b>Kỹ năng từ save FC27</b><span>${C.players.filter(p=>Array.isArray(p[17])&&p[17].some(v=>typeof v==='number')).length}/${C.players.length} cầu thủ có kỹ năng</span><button class="btn ghost" id="skills-import" ${latestRemote?.skillSchema&&latestRemote.userTeamId===C.userTeamId?'':'disabled'}>Nạp kỹ năng từ save PC mới nhất</button></div>
   <div class="card stack"><b>Lịch sử mùa giải</b>${(C.seasonHistory||[]).map((h,i)=>`<button class="li task" data-history="${i}">${h.year}/${h.year+1} ›</button>`).join('') || '<span class="muted">Chưa có mùa đã kết thúc</span>'}</div>
-  <div class="card stack"><b>Tùy chỉnh</b><label>Màu nhấn<select id="pref-accent"><option value="teal">Xanh ngọc</option><option value="blue">Xanh dương</option><option value="violet">Tím</option></select></label><label>Ngân sách Career (triệu €)<input id="pref-budget" type="number" min="0" max="10000" value="${C.progress.budget == null ? '' : C.progress.budget/1e6}"></label><button class="btn ghost" id="prefs-save">Lưu tùy chỉnh</button></div>
+  <div class="card stack"><b>Tùy chỉnh</b><label>Màu nhấn<select id="pref-accent"><option value="teal">Xanh ngọc</option><option value="blue">Xanh dương</option><option value="violet">Tím</option></select></label><button class="btn ghost" id="prefs-save">Lưu tùy chỉnh</button></div>
   <div class="card stack"><b>Đội hình đã lưu</b><button class="btn ghost" id="preset-save">Lưu đội hình hiện tại</button>${Object.keys(C.presets || {}).map((k,i)=>`<button class="li task" data-preset="${i}">${esc(k)} ›</button>`).join('')}</div>
   <div class="card stack"><b>Ngôn ngữ / Language</b><div class="seg" id="sy-lang"><button data-l="vi">Tiếng Việt</button><button data-l="en">English</button></div></div>
-  <div class="card stack"><b>Bản lưu PC</b><div id="sy-saves"></div></div><div class="card stack"><b>Đồng bộ</b><input id="sy-repo" placeholder="owner/repo"><input id="sy-token" type="password" placeholder="GitHub token"><button class="btn ghost" id="sy-credentials">Lưu kết nối</button><button class="btn ghost" id="sy-reload">↻ Tải lại & đồng bộ</button><span id="sy-feedback" class="muted sm"></span></div><div id="pc-controls"></div><button class="btn ghost" id="more-mail">Hộp thư</button>`;
+  <div class="card stack"><b>Bản lưu PC</b><div id="sy-saves"></div></div><div class="card stack"><b>Đồng bộ</b><input id="sy-repo" placeholder="owner/repo"><input id="sy-token" type="password" placeholder="GitHub token"><button class="btn ghost" id="sy-credentials">Lưu kết nối</button><button class="btn ghost" id="sy-reload">↻ Tải lại & đồng bộ</button><span id="sy-feedback" class="muted sm"></span></div><div id="pc-controls"></div>`;
+  $('changes-undo').onclick=()=>applyCareerHistory('undo');
+  $('changes-redo').onclick=()=>applyCareerHistory('redo');
+  $('changes-reset').onclick=showResetChanges;
   document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>showSeasonHistory(Number(b.dataset.history)));
   renderSaves();renderPCControls();
   $('sy-repo').value=repo();$('sy-token').value=token();
   $('sy-credentials').onclick=()=>{localStorage.setItem('cd_gh_repo',$('sy-repo').value.trim());localStorage.setItem('cd_gh_token',$('sy-token').value.trim());toast('Đã lưu kết nối');};
   $('sy-reload').onclick=forceReload;
-  $('more-mail').onclick=()=>go('inbox');
   $('skills-import').onclick=()=>{
     const source=latestRemote;if(!source?.skillSchema||source.userTeamId!==C.userTeamId)return;
     openSheet(`<b>Nạp kỹ năng từ save PC mới nhất</b><span>${esc(source.save?.name||source.userTeamName)} · ${fmtDate(source.date)}</span><span class="muted sm">Chỉ cập nhật chỉ số của những cầu thủ có trong Career hiện tại. Một bản sao Career hiện tại sẽ được lưu trước khi cập nhật. Trận đang dở giữ dữ liệu lúc bắt đầu.</span><button class="btn" id="skills-import-apply">Nạp kỹ năng</button><button class="btn ghost" data-close>Đóng</button>`);
@@ -865,23 +886,51 @@ async function renderSync() {
   };
   $('sy-lang').onclick=async e=>{const b=e.target.closest('[data-l]');if(b){clearTimeout(saveTimer);await flushCareer();setLang(b.dataset.l);}};
   $('pref-accent').value=localStorage.getItem('cd_accent')||'teal';
-  $('prefs-save').onclick=()=>{ const raw=$('pref-budget').value; const n=Number(raw); if(raw!=='' && (!Number.isFinite(n)||n<0||n>10000)) {toast('Ngân sách không hợp lệ');return;} C.progress.budget=raw===''?null:Math.round(n*1e6); localStorage.setItem('cd_accent',$('pref-accent').value); applyTheme(); persist(); renderTop(); toast('Đã lưu'); };
+  $('prefs-save').onclick=()=>{localStorage.setItem('cd_accent',$('pref-accent').value);applyTheme();toast('Đã lưu');};
   $('backup-out').onclick=async()=>{ await flushCareer(); downloadJSON({format:'career-deck',version:1,career:C},'Career-Deck-'+C.progress.date+'.json'); };
   $('backup-in').onclick=()=>$('backup-file').click();
   $('backup-file').onchange=async e=>{try {const f=e.target.files[0];if(!f)return;if(f.size>30e6)throw Error('File quá lớn');const data=JSON.parse(await f.text());const next=validateCareer(data.career);await flushCareer();await kvSet('archive-'+Date.now(),JSON.stringify(C));C=next;S=C;persist();go('home');}catch(err){toast('Không nhập được: '+err.message);}};
-  $('branch-original').onclick=async()=>{
-    try{
-      let source=window.overlayApi?.selectCareerSave?await window.overlayApi.selectCareerSave(C.save.file):null;
-      if(!source){const list=await readRepoJson('data/career-saves.json');const item=list?.saves?.find(s=>s.file===C.save.file);if(item?.snapshot)source=await readRepoJson(item.snapshot);}
-      if(!source&&latestRemote?.save?.file===C.save.file)source=latestRemote;
-      if(!source)throw Error('Save gốc chưa được PC đồng bộ');
-      await activateSave(source,{fresh:true});
-    }catch(err){toast(err.message);}
-  };
-  $('branch-new').onclick=async()=>{if(!latestRemote){toast('Chưa có save PC mới');return;} await flushCareer(); await load(true);go('home');};
   document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{try{const next=validateCareer(JSON.parse(await kvGet(b.dataset.archive)));await flushCareer();await kvSet('archive-'+Date.now(),JSON.stringify(C));C=next;S=C;persist();go('home');}catch(e){toast(e.message);}});
   $('preset-save').onclick=()=>{const name=prompt('Tên đội hình');if(!name?.trim() || ['__proto__','constructor','prototype'].includes(name.trim()))return;C.presets ||= {};C.presets[name.trim().slice(0,60)]=structuredClone(C.lineup);persist();renderSync();};
   document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{C.lineup=structuredClone(Object.values(C.presets)[Number(b.dataset.preset)]);lineupChanged();go('squad');});
+}
+
+let changingHistory=false;
+async function applyCareerHistory(direction){
+ if(changingHistory)return;changingHistory=true;
+ try{
+  clearTimeout(saveTimer);await flushCareer();
+  historyWriting=true;document.body.inert=true;
+  const result=restoreChanges(C,await kvGet(historyKey(C)),direction),next=E.loadCareer(result.career);
+  const data=JSON.stringify(next),key=branchKey(next);
+  await writeCareerAndHistory(data,key,result.history);
+  trackedBranch=key;trackedChanges=captureChanges(next);C=next;S=C;M=null;
+  renderAll();toast((direction==='undo'?'Đã hoàn tác: ':'Đã làm lại: ')+result.name);
+ }catch(e){toast(e.message);}finally{historyWriting=false;document.body.inert=false;changingHistory=false;}
+}
+async function showResetChanges(){
+ if(C.activeMatch){toast('Hãy hoàn tất trận đang chơi trước khi hoàn tác');return;}
+ const originalKey=branchKey(C);
+ try{
+  let source=latestRemote?.save?.sha1===C.base.sha1&&latestRemote.save.file===C.base.file?latestRemote:null;
+  if(!source){const list=await readRepoJson('data/career-saves.json');const item=list?.saves?.find(s=>s.file===C.base.file&&s.sha1===C.base.sha1);if(item?.snapshot)source=await readRepoJson(item.snapshot);}
+  if(!source||branchKey(source)!==originalKey)throw Error('Chưa có đúng save gốc của Career này. Không thể khôi phục bằng một save khác.');
+  const reset=E.createCareer(source);
+  openSheet(`<b>Hủy mọi thay đổi của Career này</b><span>${esc(C.save?.name)} · ${fmtDate(reset.progress.date,true)}</span><span>Ngân sách sau khôi phục: ${money(reset.progress.budget)}</span><span class="muted sm">Các trận đấu, chuyển nhượng và đội hình trên thiết bị sẽ trở về save gốc. Bản sao hiện tại sẽ được giữ lại; có thể bấm Hoàn tác để quay lại.</span><button class="btn" id="changes-reset-confirm">Khôi phục save gốc</button><button class="btn ghost" data-close>Hủy</button>`);
+  $('changes-reset-confirm').onclick=async()=>{
+   if(changingHistory||branchKey(C)!==originalKey)return;changingHistory=true;
+   try{
+    $('changes-reset-confirm').disabled=true;clearTimeout(saveTimer);await flushCareer();
+    historyWriting=true;document.body.inert=true;
+    const current=C;await kvSet('archive-'+Date.now(),JSON.stringify(current));
+    const history=recordChanges(await kvGet(historyKey(current)),current,captureChanges(current),captureChanges(reset),'Hủy mọi thay đổi');
+    if(!history.undo.length)throw Error('Không đủ dung lượng lịch sử để khôi phục an toàn');
+    await writeCareerAndHistory(JSON.stringify(reset),originalKey,history);
+    C=reset;S=C;M=null;trackedBranch=originalKey;trackedChanges=captureChanges(C);
+    closeSheet();renderAll();toast('Đã khôi phục; có thể hoàn tác để quay lại');
+   }catch(e){toast(e.message);if($('changes-reset-confirm'))$('changes-reset-confirm').disabled=false;}finally{historyWriting=false;document.body.inert=false;changingHistory=false;}
+  };
+ }catch(e){toast(e.message);}
 }
 
 async function readRepoJson(path) {
