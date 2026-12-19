@@ -61,3 +61,5 @@ Tham khảo hành vi role/focus/familiarity: [EA FC IQ Deep Dive](https://www.ea
 - Copa và các cúp loại trực tiếp hiển thị nhánh theo vòng. Khi save chưa bốc thăm, hiện nhánh chờ; không tự ghép cặp các đội trong bảng dữ liệu giải.
 - Lịch sử email/tin nhắn nhập từ PC được đánh dấu đã đọc khi nâng cấp, giữ dữ liệu đọc cục bộ; có Đọc tất cả và số chưa đọc rõ ràng. Đây là cách nhập lịch sử, không phải ghi cờ đã đọc ngược vào save EA.
 - Việt hóa nhãn quản lý đội bóng, vai trò/focus, tài chính, nhánh đấu và các mẫu email hiện có (giữ Nguyên văn để đối chiếu). Nội dung hội thoại/bài đăng chưa có bản dịch giữ nguyên văn game. Bỏ toast số trận khác đã mô phỏng.
+
+Bản chốt 4.0.1: tuần tự hóa tác vụ xuất snapshot và chặn xử lý lặp cùng một yêu cầu khi timer PC chạy lại; tăng thời gian chờ force sync để đủ xuất lại các save lớn.

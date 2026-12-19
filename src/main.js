@@ -401,7 +401,13 @@ function pickCareerSave(ex) {
   }
   return saves[0];
 }
-async function publishCareerSaves(force=false) {
+let savePublication=null;
+async function publishCareerSaves(force=false){
+ if(savePublication){const previous=await savePublication;if(!force)return previous;}
+ const task=doPublishCareerSaves(force);savePublication=task;
+ try{return await task;}finally{if(savePublication===task)savePublication=null;}
+}
+async function doPublishCareerSaves(force=false) {
   if (!config?.githubRepo || !config?.githubToken) return;
   try {
     const ex = await import('./career-export.mjs');
@@ -426,7 +432,13 @@ async function publishCareerSaves(force=false) {
     config.careerSavesKey = key; saveConfigToDisk();return true;
   } catch(err) {careerNote('Gửi danh sách save lỗi: '+err.message,false);return false;}
 }
-async function pollCareerRequest() {
+let careerRequestBusy=false;
+async function pollCareerRequest(){
+ if(careerRequestBusy)return;
+ careerRequestBusy=true;
+ try{return await doPollCareerRequest();}finally{careerRequestBusy=false;}
+}
+async function doPollCareerRequest() {
   if (!config?.githubRepo || !config?.githubToken) return;
   let got; try { got = await getRepoJson(config, 'data/career-request.json'); } catch { return; }
   const req = got?.json;
