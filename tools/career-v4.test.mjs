@@ -9,7 +9,7 @@ import {readLoans,readSquadRoles,decodeSlotRole} from '../src/career-profiles.mj
 import {localizeMail} from '../mobile/career-mail.js';
 import {financeSummary} from '../mobile/career-finance.js';
 import {competitionKind,knockoutBracket} from '../mobile/career-competitions.js';
-import {branchKey,importReadHistory,messageKey,canPlayPosition,isAcademy,compareHub,mergeReferenceData} from '../mobile/career-data.js';
+import {branchKey,hydrateLoanFlags,importReadHistory,messageKey,canPlayPosition,isAcademy,compareHub,mergeReferenceData} from '../mobile/career-data.js';
 import {createCareer,loadCareer,bid,swapDeal,nextUserFixture} from '../mobile/career-engine.js';
 
 const root=fileURLToPath(new URL('../test-data/',import.meta.url));
@@ -56,6 +56,7 @@ if(states.length===3){
  assert.equal(states[2].players.find(p=>p[0]===275324)[2],11);
  assert.equal(states[0].players.find(p=>p[0]===275324)[2],243);
  const summary=financeSummary(createCareer(states[2]));assert.equal(summary.balance,408021746);assert.equal(summary.notices.find(n=>n.playerId===275324).allocation,92000000);assert.equal(summary.income,0,'The PC allocation is already in the baseline, never count it twice');
+ const migrated=createCareer(states[0]);const loanRow=migrated.players.find(p=>p[0]===279202);loanRow[10]=0;loanRow[11]=0;const savedBudget=migrated.progress.budget;hydrateLoanFlags(migrated);assert.equal(loanRow[10],1);assert.equal(loanRow[11],243);assert.equal(migrated.progress.budget,savedBudget);loanRow[2]=243;loanRow[10]=0;migrated.progress.transfers.push({playerId:279202,fromTeamId:23,toTeamId:243});hydrateLoanFlags(migrated);assert.equal(loanRow[10],0,'A phone transfer must not be undone by loan metadata');
  const old=createCareer(states[0]);old.progress.results[123]={homeGoals:1,awayGoals:0};old.progress.budget-=1234;old.progress.date++;
  const before=structuredClone(old.progress),roster=structuredClone(old.players),lineup=structuredClone(old.lineup);
  mergeReferenceData(old,states[2]);assert.deepEqual(old.progress,before);assert.deepEqual(old.players,roster);assert.deepEqual(old.lineup,lineup);

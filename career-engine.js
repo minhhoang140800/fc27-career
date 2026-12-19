@@ -1,4 +1,4 @@
-import {isAcademy,importReadHistory} from './career-data.js';
+import {isAcademy,importReadHistory,hydrateLoanFlags} from './career-data.js';
 import {initialBudgetState} from './career-budget.js';
 import { seasonYear, discoverLeagues, generateSeason, seasonStats } from './career-season.js';
 import { createMotion, tickMotion } from './career-motion.js';
@@ -65,6 +65,7 @@ export function createCareer(state) {
   career.season = {year:seasonYear(career)};
   career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  hydrateLoanFlags(career);
   importReadHistory(career);
   return career;
 }
@@ -74,6 +75,7 @@ export function loadCareer(json) {
   if (!career.progress || !Array.isArray(career.fixtures)) throw new TypeError('Invalid career data');
   if(!career.season) { const d=career.date || career.progress.date; career.season={year:Math.floor(d/10000)-(Math.floor(d/100)%100<7?1:0)}; }
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  hydrateLoanFlags(career);
   importReadHistory(career);
   return career;
 }

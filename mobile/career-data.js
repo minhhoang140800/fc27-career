@@ -1,5 +1,9 @@
 export const branchKey=c=>`branch:${c.base?.file||c.save?.file}:${c.base?.sha1||c.save?.sha1}`;
 export const messageKey=(type,x)=>type+':'+(x.id??x.key??x.subject??x.message??'')+':'+(x.date||'');
+export function hydrateLoanFlags(c){
+ const changed=new Set((c.progress?.transfers||[]).map(t=>t.playerId));
+ for(const p of c.players||[]){const loan=p[18]?.loan;if(loan&&!changed.has(p[0])&&loan.endDate>=(c.progress?.date||c.date)&&p[2]!==loan.from){p[10]=1;p[11]=loan.from;}}
+}
 export function importReadHistory(c){
  if(c.inboxReadSchema===1)return;
  const read=new Set(c.readMessages||[]);
@@ -33,4 +37,5 @@ export function mergeReferenceData(c,remote){
  c.finance=structuredClone(remote.finance||c.finance);
  const profiles=new Map(remote.players.map(p=>[p[0],p[18]]));
  for(const p of c.players)if(profiles.has(p[0]))p[18]=structuredClone(profiles.get(p[0]));
+ hydrateLoanFlags(c);
 }
