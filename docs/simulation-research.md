@@ -1,3 +1,5 @@
+> Current 3.8.0: see [release-3.8.0.md](release-3.8.0.md) for the active engine, MIT adaptations, measured regressions and remaining limits. The entries below are historical.
+
 > Update 3.6.0: Quick Sim now uses the same spatial engine as watched matches. See release-3.6.0.md. The remainder is the historical 3.5 research record.
 
 # Career Deck 3.5.0 — simulation research, 18 December 2026
@@ -30,3 +32,4 @@ Fixed simulation ticks survive JSON checkpoints. Finishing a watched match with 
 `npm test` includes deterministic spatial/checkpoint tests, goal/event agreement, idempotent completion, missing-budget protection, source writeback guards, 30 spatial matches, 2,000 statistical simulations, message text tests and full save-export selftest. Four Live Editor fixture comparisons still skip because `test-data/fixtures/payload_*.bin` are absent.
 
 Browser checks: desktop and 390×844 phone layouts; pre-match; watched match; reload/resume; skip to end; result/player ratings; fitness recovery; More/settings. Real iPhone standalone mode and game writeback were not tested.
+

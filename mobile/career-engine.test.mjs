@@ -13,7 +13,7 @@ const raw = readFileSync(sample, 'utf8').replace(/^\uFEFF/, '');
 const state = JSON.parse(raw);
 const original = JSON.stringify(state);
 const career = createCareer(state);
-assert.equal(career.progress.budget, null);
+assert.equal(career.progress.budget, (await import('./career-budget.js')).startingBudget(state));
 career.progress.budget ??= 150000000; // explicit sandbox budget for transfer scenarios
 const names = new Map(state.teams.map(t => [t[0], t[1]]));
 const describe = f => ({ fixture: f[0], date: f[3], home: names.get(f[7]), away: names.get(f[8]) });

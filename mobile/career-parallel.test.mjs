@@ -3,20 +3,9 @@ import fs from 'node:fs';
 import * as E from './career-engine.js';
 import {createMotion,tickMotion} from './career-motion.js';
 const state=JSON.parse(fs.readFileSync(new URL('../test-data/career-state.json',import.meta.url),'utf8'));
-function spatial(match) {
-  const ps=[];
-  for(const side of [match.home,match.away]) {
-    const used={};
-    for(const p of side.lineup) {
-      const i=used[p.group]=(used[p.group]||0)+1;
-      const depth={GK:94,DEF:79,MID:65,FWD:53}[p.group];
-      const x=p.group==='GK'?50:10+i*({DEF:18,MID:23,FWD:24}[p.group]||15);
-      const y=side.user?depth:100-depth;
-      ps.push({...p,user:side.user,gk:p.group==='GK',left:x,top:y,baseLeft:x,baseTop:y});
-    }
-  }
-  return createMotion(ps,match.seed);
-}
+// Use the production formation builder; the old hand-made fixture placed a fifth
+// midfielder outside the pitch and discarded all positional roles.
+function spatial(match) { return createMotion(match.motion.players,match.seed); }
 // Continuous motion must remain bounded, travel through space and resume deterministically.
 const c=E.createCareer(state), fx=E.advanceToNextMatch(c), m=E.startMatch(c,fx[0],{seed:456});
 m.motion=spatial(m);

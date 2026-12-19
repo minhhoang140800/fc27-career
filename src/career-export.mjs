@@ -1,7 +1,7 @@
 // Builds the phone "career state" from an FC 27 career save (CmMgrC*), and lists usable saves.
 // State format (version 1) is what mobile/index.html (Career mode) reads and what the journal refers to.
 import fs from 'node:fs';
-import {readLiveBudget} from './career-budget.mjs';
+import {readLiveBudget,readSaveBudget,readSaveFinance} from './career-budget.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -11,6 +11,8 @@ import { readCareerDate } from './career-calendar.mjs';
 import { readTrueDate } from './career-date.mjs';
 import { readCondition } from './career-condition.mjs';
 import { parseFcFile } from './save-service.mjs';
+import {SKILL_KEYS} from '../mobile/career-skills.js';
+export const CAREER_EXPORT_SCHEMA=4;
 
 export function settingsDir() {
   return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EA SPORTS FC 27', 'settings');
@@ -62,14 +64,14 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
   const tmp = path.join(tmpDir, `career-deck-${process.pid}-${Date.now()}`);
   fs.writeFileSync(tmp, Buffer.concat([save.header, save.payload]));
   let parsed;
-  try { parsed = await parseFcFile(tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
+  try { parsed = await parseFcFile(tmp,'FC 27',{referenceDate:date?.today?new Date(Date.UTC(Math.floor(date.today/10000),Math.floor(date.today/100)%100-1,date.today%100)):new Date()}); } finally { try { fs.unlinkSync(tmp); } catch {} }
 
   // User club: the career teamsheet / mentality tables only hold the user's club
   const KIT = await import('eafc-db-kit');
   const tmp2 = tmp + 'b';
   fs.writeFileSync(tmp2, Buffer.concat([save.header, save.payload]));
   let ea;
-  try { ea = await KIT.readEaFile(tmp2, { version: 'FC 27', kind: 'career', tables: ['cm_teamsheets', 'default_teamsheets', 'formations', 'teamplayerlinks'] }); } finally { try { fs.unlinkSync(tmp2); } catch {} }
+  try { ea = await KIT.readEaFile(tmp2, { version: 'FC 27', kind: 'career', tables: ['cm_teamsheets', 'default_teamsheets', 'formations', 'teamplayerlinks', 'cm_mentalities', 'career_youthplayers', 'players', 'manager'] }); } finally { try { fs.unlinkSync(tmp2); } catch {} }
   const tables = {};
   for (const db of ea.databases || []) for (const t of db.tables || []) tables[t.name] = t.records || [];
   const userTeamId = tables.cm_teamsheets?.[0]?.teamid || null;
@@ -99,6 +101,14 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
     }
   }
 
+  const {exportTeamSheets,playerMetadata,resolveCompetitionNames,readSquadRoles,readLoans}=await import('./career-profiles.mjs');
+  const teamSheets=exportTeamSheets(tables,userTeamId);
+  if(teamSheets.length)lineup=structuredClone(teamSheets.find(s=>s.favorite)?.plans.find(p=>p.active)?.lineup || teamSheets[0].plans[0]?.lineup || lineup);
+  const metadata=playerMetadata(tables,parsed.teams);
+  const loans=readLoans(save.payload,date?.today);
+  for(const p of parsed.players){const loan=loans.get(p.playerid);if(loan&&loan.from!==p.teamid){p.isLoaned=true;p.loanFromId=loan.from;const meta=metadata.get(p.playerid);if(meta)meta.loan=loan;}}
+  for(const [id,role] of readSquadRoles(save.payload,userTeamId)){const meta=metadata.get(id);if(meta)meta.squadRole=role;}
+
   // Club e-mails, social feed and player chats (texts from the game's English strings)
   let messages = { emails: [], social: [], chats: [] };
   try {
@@ -116,7 +126,7 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
       const pn = new Map(parsed.players.map((p) => [p.playerid, p.name]));
       const ln = new Map(parsed.leagues.map((l) => [l.leagueid, String(l.name || '').replace(/\s*\(\d+\)\s*$/, '')]));
       messages = prettifyMessages(messages, { strings, teamName: (id) => tn.get(id), playerName: (id) => pn.get(id),
-        leagueName: (id) => strings.get(`LeagueName_Abbr15_${id}`) || ln.get(id), managerName: save.name || '' });
+        leagueName: (id) => strings.get(`LeagueName_Abbr15_${id}`) || ln.get(id), managerName: (tables.manager||[]).find(m=>m.teamid===userTeamId)?.firstname || '' });
     } catch (err) { messages.prettyError = err.message; }
   } catch (err) { messages.error = err.message; }
 
@@ -133,10 +143,12 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
     }
   } catch {}
 
-  const compNames = liveCompNames(liveFile);
+  const compNames = resolveCompetitionNames(liveCompNames(liveFile),fixtures,standings,parsed);
   const teamName = new Map(parsed.teams.map((t) => [t.teamid, t.name]));
   const state = {
     version: 1,
+    exportSchema: CAREER_EXPORT_SCHEMA,
+    skillSchema: [...SKILL_KEYS],
     exportedAt: new Date().toISOString(),
     save: { file: path.basename(savePath), name: save.name, sha1: sha1(raw), mtimeMs: fs.statSync(savePath).mtimeMs },
     date: date?.today || null,
@@ -146,10 +158,10 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
     teams: parsed.teams.map((t) => [t.teamid, t.name, t.leagueid ?? 0, t.avgOvr, t.playerCount]),
     leagues: parsed.leagues.map((l) => [l.leagueid, l.name]),
     // [id, name, teamId, pos, posGroup, age, ovr, pot, jersey, contractUntil, isLoaned, loanFromId, gender(1=F),
-    //  fitness 0-100|null, morale 0-100|null, form 0-100|null, injured 0/1]
+    //  fitness 0-100|null, morale 0-100|null, form 0-100|null, injured 0/1, skills[skillSchema]]
     players: parsed.players.map((p) => { const c = condition.get(p.playerid); return [p.playerid, p.name, p.teamid || 0, p.pos, p.posGroup, p.age ?? -1, p.ovr, p.pot,
       p.jerseyNumber ?? -1, p.contractUntil || 0, p.isLoaned ? 1 : 0, p.loanFromId || 0, p.gender === 'F' ? 1 : 0,
-      c?.fitness ?? null, c?.morale ?? null, c?.form ?? null, c?.injury ? 1 : 0]; }),
+      c?.fitness ?? null, c?.morale ?? null, c?.form ?? null, c?.injury ? 1 : 0, p.skillValues ?? null,metadata.get(p.playerid)??null]; }),
     // [index, groupId, teamId, w, d, l, gf, ga, points]  (home + away summed)
     standings: standings.map((s) => [s.index, s.groupId, s.teamId, s.home.w + s.away.w, s.home.d + s.away.d, s.home.l + s.away.l,
       s.home.gf + s.away.gf, s.home.ga + s.away.ga, s.points]),
@@ -157,11 +169,13 @@ export async function exportCareerState(savePath, { liveFile = 'C:\\FC 27 Live E
     fixtures: fixtures.map((f) => [f.index, f.competitionId, f.round, f.date, f.time, f.home.standingIndex, f.away.standingIndex,
       f.home.teamId, f.away.teamId, f.home.goals, f.away.goals, f.status]),
     lineup,
+    teamSheets,
+    tactics: teamSheets.find(s=>s.favorite)?.plans.find(p=>p.active)?.tactics,
     stats,
     messages,
     userTeamName: teamName.get(userTeamId) || ''
   };
-  const capture=readLiveBudget(liveFile,state);
-  state.budget=capture?.amount ?? null;state.budgetSource=capture;
+  const capture=readSaveBudget(save.payload,state)||readLiveBudget(liveFile,state);
+  state.budget=capture?.amount ?? null;state.budgetSource=capture;state.finance=readSaveFinance(save.payload,state);
   return state;
 }

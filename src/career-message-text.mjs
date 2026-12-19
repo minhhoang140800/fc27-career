@@ -46,8 +46,10 @@ export function makeResolver({ strings = new Map(), teamName = () => '', playerN
     if (!r) return null;
     switch (r.type) {
       case 0x00: return String(r.value);
+      case 0x07: return new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(r.value);
       case 0x0d: return POS[r.value] ?? 'new position';
-      case 0x12: case 0x14: return r.value === USER_MANAGER_ID ? (managerName || 'the boss') : 'the manager';
+      case 0x11: return team(r.value);
+      case 0x12: case 0x13: case 0x14: return r.value === USER_MANAGER_ID ? (managerName || 'the boss') : 'the manager';
       case 0x16: return r.value === USER_MANAGER_ID ? 'Boss' : 'Boss';
       case 0x1a: return str(`StadiumName_${r.value}`) || 'stadium';
       case 0x1b: return ''; // injury kind (enum order unknown)
@@ -60,14 +62,15 @@ export function makeResolver({ strings = new Map(), teamName = () => '', playerN
 
 // Re-render one template; falls back to the already rendered text when the template is unknown.
 export function renderMessage(strings, key, params, fallback, value) {
-  const source = (key && strings.get(key)) || fallback;
+  const template=key&&(strings.get(key)||strings.get(key.toLowerCase()));
+  const source = template || fallback;
   if (!source) return '';
   let text;
-  if ((key && strings.get(key)) || !params?.length) {
+  if (template || !params?.length) {
     text = String(source).replace(/%(\d+)[sd]/g, (ph, n) => { const v = value(params?.[Number(n) - 1]); return v == null ? '…' : v; });
   } else text = String(source).replace(/%\d+[sd]/g, '…');
   // ids already substituted by the first pass (fallback text)
-  if (!(key && strings.get(key))) for (const p of params || []) if (p.type) text = text.replace(new RegExp(`\\b${p.id}\\b`), value(p));
+  if (!template) for (const p of params || []) if (p.type) text = text.replace(new RegExp(`\\b${p.id}\\b`), value(p));
   return cleanMarkup(text).replace(/\ba (injury)\b/g, 'an $1');
 }
 

@@ -14,7 +14,7 @@ export function captureLiveBudget(text, state, liveMtimeMs) {
 }
 export function startingBudget(state) {
   const source=state.budgetSource;
-  if(!source || source.source!=='live-editor' || source.saveSha1!==state.save?.sha1 || source.teamId!==state.userTeamId || source.date!==state.date || source.amount!==state.budget || !validBudget(state.budget)) return null;
+  if(!source || !['live-editor','career-save'].includes(source.source) || source.saveSha1!==state.save?.sha1 || source.teamId!==state.userTeamId || source.date!==state.date || source.amount!==state.budget || !validBudget(state.budget)) return null;
   return state.budget;
 }
 // Never alter a saved Career. Budget adoption happens only in createCareer().

@@ -39,31 +39,15 @@ async function githubRequest(url, token, options = {}) {
 
 async function putFileToGithub({ owner, repo, branch, token, filePath, contentBuffer, message }) {
   const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`;
-  // Check existing file sha
-  const existing = await githubRequest(`${apiUrl}?ref=${encodeURIComponent(branch)}`, token, { method: 'GET' });
-  let sha = undefined;
-  if (existing.ok && existing.json && existing.json.sha) {
-    sha = existing.json.sha;
+  for(let attempt=0;attempt<3;attempt++){
+    const existing=await githubRequest(`${apiUrl}?ref=${encodeURIComponent(branch)}`,token,{method:'GET'});
+    if(!existing.ok&&existing.status!==404)throw Error(`GitHub (${filePath}): HTTP ${existing.status}`);
+    const body={message:message||`Update ${filePath}`,content:Buffer.from(contentBuffer).toString('base64'),branch,...(existing.json?.sha?{sha:existing.json.sha}:{})};
+    const result=await githubRequest(apiUrl,token,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(result.ok)return result.json;
+    if(![409,422].includes(result.status)||attempt===2)throw Error(`GitHub (${filePath}): ${result.json?.message||'HTTP '+result.status}`);
   }
 
-  const body = {
-    message: message || `Update ${filePath}`,
-    content: Buffer.from(contentBuffer).toString('base64'),
-    branch
-  };
-  if (sha) body.sha = sha;
-
-  const putRes = await githubRequest(apiUrl, token, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-
-  if (!putRes.ok) {
-    const errMsg = putRes.json?.message || putRes.text || `HTTP ${putRes.status}`;
-    throw new Error(`GitHub (${filePath}): ${errMsg}`);
-  }
-  return putRes.json;
 }
 
 function buildCompactSnapshot(snapshot) {
@@ -254,8 +238,15 @@ async function deployMobileAppToGithub(cfg, snapshot, mobileDir, assetsDir) {
     { local: path.join(mobileDir, 'career-ui.js'), remote: 'career-ui.js' },
     { local: path.join(mobileDir, 'career-engine.js'), remote: 'career-engine.js' },
     { local: path.join(mobileDir, 'career-motion.js'), remote: 'career-motion.js' },
+    { local: path.join(mobileDir, 'career-skills.js'), remote: 'career-skills.js' },
+    { local: path.join(mobileDir, 'career-tactics.js'), remote: 'career-tactics.js' },
+    { local: path.join(mobileDir, '..', 'docs', 'third-party', 'soccer-js-LICENSE.txt'), remote: 'docs/third-party/soccer-js-LICENSE.txt' },
     { local: path.join(mobileDir, 'career-season.js'), remote: 'career-season.js' },
     { local: path.join(mobileDir, 'career-budget.js'), remote: 'career-budget.js' },
+    { local: path.join(mobileDir, 'career-data.js'), remote: 'career-data.js' },
+    { local: path.join(mobileDir, 'career-finance.js'), remote: 'career-finance.js' },
+    { local: path.join(mobileDir, 'career-mail.js'), remote: 'career-mail.js' },
+    { local: path.join(mobileDir, 'career-competitions.js'), remote: 'career-competitions.js' },
     { local: path.join(mobileDir, 'i18n.js'), remote: 'i18n.js' },
     { local: mobileIcon, remote: 'icon-192.png' },
     { local: mobileIcon, remote: 'icon-512.png' }
@@ -298,7 +289,7 @@ async function getRepoJson(cfg, filePath) {
   let text = '';
   if (res.json.content) text = Buffer.from(res.json.content, 'base64').toString('utf8');
   else if (res.json.download_url) { // files over 1 MB come without inline content
-    const raw = await fetch(res.json.download_url, { headers: { Authorization: `Bearer ${cfg.githubToken.trim()}` } });
+    const raw = await fetch(res.json.download_url+'?t='+Date.now(), { cache:'no-store', headers: { Authorization: `Bearer ${cfg.githubToken.trim()}` } });
     text = await raw.text();
   }
   return { json: text ? JSON.parse(text) : null, sha: res.json.sha };

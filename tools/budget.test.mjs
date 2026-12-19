@@ -4,8 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {captureLiveBudget,startingBudget} from '../mobile/career-budget.js';
-import {selectBudgetCapture} from '../src/career-budget.mjs';
+import {selectBudgetCapture,readSaveBudget} from '../src/career-budget.mjs';
 import {createCareer,loadCareer} from '../mobile/career-engine.js';
+import {readCareerSave} from '../src/career-save.mjs';
 import {exportCareerState} from '../src/career-export.mjs';
 const state=JSON.parse(fs.readFileSync(new URL('../test-data/career-state.json',import.meta.url),'utf8'));
 const savePath=new URL('../test-data/CmMgrC20261214005700013',import.meta.url);
@@ -38,9 +39,10 @@ const before=fs.readFileSync(savePath), temp=fs.mkdtempSync(path.join(os.tmpdir(
 try {
   fs.writeFileSync(file,live());
   const exported=await exportCareerState(fileURLToPath(savePath),{liveFile:file,tmpDir:temp});
-  assert.equal(exported.budget,capture.amount);assert.equal(createCareer(exported).progress.budget,capture.amount);
+  const rawBudget=readSaveBudget(readCareerSave(savePath).payload,exported)?.amount;
+  assert.equal(exported.budget,rawBudget??capture.amount);assert.equal(createCareer(exported).progress.budget,rawBudget??capture.amount);
   fs.writeFileSync(file,live().replace('21/11/2028','22/11/2028'));
-  assert.equal((await exportCareerState(fileURLToPath(savePath),{liveFile:file,tmpDir:temp})).budget,null);
+  assert.equal((await exportCareerState(fileURLToPath(savePath),{liveFile:file,tmpDir:temp})).budget,rawBudget??null);
 } finally {fs.unlinkSync(file);fs.rmdirSync(temp);}
 assert.deepEqual(fs.readFileSync(savePath),before);
 assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/const CAREER_WRITEBACK_ENABLED = false/);

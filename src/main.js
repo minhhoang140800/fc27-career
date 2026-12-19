@@ -3,6 +3,9 @@ const { Worker } = require('node:worker_threads');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+// Optional isolated profile for local UI smoke tests; never uses production config.
+const isolatedProfile=process.env.CAREER_DECK_TEST_USER_DATA;
+if(isolatedProfile){fs.mkdirSync(isolatedProfile,{recursive:true});app.setPath('userData',isolatedProfile);}
 const { GamepadListener } = require('./gamepad');
 const { syncDataToGithub, deployMobileAppToGithub, getPagesUrl, pollMobileCommands, getRepoJson, putRepoJson } = require('./github-sync');
 const { getLocalVersion, checkGithubUpdate, applyGithubUpdate } = require('./updater');
@@ -391,43 +394,57 @@ const careerNote = (note, ok = true) => {
 // same save slot / journal outputs keep being used), else the newest career save.
 function pickCareerSave(ex) {
   const saves = ex.listCareerSaves(config.settingsDir);
+  if(config.careerSelectedFile)return saves.find(s=>s.file===config.careerSelectedFile)||null;
   if (config.careerSelectedName) {
     const same = saves.filter((s) => s.name === config.careerSelectedName);
     if (same.length) return same[0];
   }
   return saves[0];
 }
-async function publishCareerSaves() {
+async function publishCareerSaves(force=false) {
   if (!config?.githubRepo || !config?.githubToken) return;
   try {
     const ex = await import('./career-export.mjs');
     const dt = await import('./career-date.mjs');
     const cs = await import('./career-save.mjs');
-    const list = ex.listCareerSaves(config.settingsDir).slice(0, 15).map((s) => {
-      let date = null; try { date = dt.readTrueDate(cs.readCareerSave(s.path).payload)?.date || null; } catch {}
-      return { file: s.file, name: s.name, savedAt: new Date(s.mtimeMs).toISOString(), date };
-    });
-    const key = 'v2' + JSON.stringify(list.map((s) => [s.file, s.savedAt, s.date]));
-    if (key === config.careerSavesKey) return;
+    const saves=ex.listCareerSaves(config.settingsDir).slice(0,15);
+    const key='v4-schema-'+ex.CAREER_EXPORT_SCHEMA+'-'+JSON.stringify(saves.map(s=>[s.file,s.mtimeMs]));
+    if(!force&&key===config.careerSavesKey)return true;
+    const list=[];config.careerSnapshots||={};
+    for(const s of saves){
+      const hash=ex.sha1(fs.readFileSync(s.path));
+      const snapshot=`data/careers/${s.file}-${hash}.json`;
+      if(force||config.careerSnapshots[s.file]!==ex.CAREER_EXPORT_SCHEMA+':'+hash){
+        const state=await ex.exportCareerState(s.path,{liveFile:LIVE_SYNC_FILE});
+        await putRepoJson(config,snapshot,state,'Career snapshot '+s.name);
+        config.careerSnapshots[s.file]=ex.CAREER_EXPORT_SCHEMA+':'+hash;
+      }
+      let date=null;try{date=dt.readTrueDate(cs.readCareerSave(s.path).payload)?.date||null;}catch{}
+      list.push({file:s.file,name:s.name,savedAt:new Date(s.mtimeMs).toISOString(),date,sha1:hash,snapshot});
+    }
     await putRepoJson(config, 'data/career-saves.json', { updatedAt: new Date().toISOString(), selectedName: config.careerSelectedName || null, saves: list }, 'Career saves list');
-    config.careerSavesKey = key; saveConfigToDisk();
-  } catch {}
+    config.careerSavesKey = key; saveConfigToDisk();return true;
+  } catch(err) {careerNote('Gửi danh sách save lỗi: '+err.message,false);return false;}
 }
 async function pollCareerRequest() {
   if (!config?.githubRepo || !config?.githubToken) return;
   let got; try { got = await getRepoJson(config, 'data/career-request.json'); } catch { return; }
   const req = got?.json;
   if (!req?.id || req.id === config.careerRequestDone) return;
-  config.careerRequestDone = req.id;
+  // Mark only after the requested file was exported successfully.
   const ex = await import('./career-export.mjs');
   const save = ex.listCareerSaves(config.settingsDir).find((s) => s.file === req.file);
   if (!save) { careerNote('Điện thoại chọn save không còn trên máy: ' + req.file, false); saveConfigToDisk(); return; }
-  config.careerSelectedName = save.name; config.careerSavesKey = null; saveConfigToDisk();
+  config.careerSelectedFile=save.file; config.careerSelectedName = save.name; config.careerSavesKey = null; saveConfigToDisk();
   careerNote(`Điện thoại chọn save "${save.name}". Đang gửi…`);
   saveViewCache.key = '';
   if (fs.existsSync(LIVE_SYNC_FILE)) await loadTargetFile(LIVE_SYNC_FILE);
-  await pushCareerState(true);
-  await publishCareerSaves();
+  const sent=await pushCareerState(true);
+  if(!sent)return;
+  if(!await publishCareerSaves(req.action==='force-sync'))return;
+  if(req.action==='force-sync'&&currentSnapshot)await syncDataToGithub(config,currentSnapshot);
+  await putRepoJson(config,'data/career-request-status.json',{id:req.id,state:'done',file:req.file,at:new Date().toISOString()},'Career sync complete');
+  config.careerRequestDone=req.id;saveConfigToDisk();
 }
 async function pushCareerState(force = false) {
   if (!config?.githubRepo || !config?.githubToken || careerBusy) return;
@@ -437,20 +454,24 @@ async function pushCareerState(force = false) {
     const latest = pickCareerSave(ex);
     if (!latest) return;
     const sha = ex.sha1(fs.readFileSync(latest.path));
+    const schemaChanged=config.careerExportSchema!==ex.CAREER_EXPORT_SCHEMA;
     let budgetStamp=0; try {budgetStamp=fs.statSync(LIVE_SYNC_FILE).mtimeMs;} catch {}
-    if (!force && config.careerPushedSha === sha && config.careerBudgetCapture?.saveSha1===sha) return;
-    if (!force && config.careerPushedSha === sha && config.careerBudgetCheckedStamp===budgetStamp) return;
+    if (!force && !schemaChanged && config.careerPushedSha === sha && config.careerBudgetCapture?.saveSha1===sha) return;
+    if (!force && !schemaChanged && config.careerPushedSha === sha && config.careerBudgetCheckedStamp===budgetStamp) return;
     const state = await ex.exportCareerState(latest.path, { liveFile: LIVE_SYNC_FILE });
     const {selectBudgetCapture}=await import('./career-budget.mjs');
     const capture=selectBudgetCapture(state.budgetSource,config.careerBudgetCapture,state);
     state.budget=capture?.amount ?? null;state.budgetSource=capture;
-    if(!force && config.careerPushedSha===sha && !capture) {
+    if(!force && !schemaChanged && config.careerPushedSha===sha && !capture) {
       config.careerBudgetCheckedStamp=budgetStamp;saveConfigToDisk();return;
     }
+    await putRepoJson(config, `data/careers/${state.save.file}-${state.save.sha1}.json`, state, 'Career snapshot');
     await putRepoJson(config, 'data/career-state.json', state, `Career state ${state.date} (${latest.file})`);
     config.careerBudgetCapture=capture; config.careerBudgetCheckedStamp=budgetStamp;
+    config.careerExportSchema=state.exportSchema;
     config.careerPushedSha = sha; config.careerPushedAt = new Date().toISOString(); saveConfigToDisk();
     careerNote(`Đã gửi Career ${state.userTeamName} ngày ${ymdText(state.date)} lên điện thoại (save ${latest.name}).`);
+    return true;
   } catch (err) {
     careerNote('Gửi Career lỗi: ' + err.message, false);
   } finally { careerBusy = false; }
@@ -717,7 +738,7 @@ function createWindow() {
 
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  mainWindow.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, '..', 'mobile', 'career.html'));
 
   mainWindow.on('close', (e) => {
     if (!app.isQuitting && config.minimizeToTray) {
@@ -753,6 +774,7 @@ if (process.platform === 'win32') {
 app.whenReady().then(async () => {
   if (!app.hasSingleInstanceLock()) return;
   config = loadConfig();
+  if(isolatedProfile){app.setAccessibilitySupportEnabled(true);createWindow();return;}
   const luaInstall = installLiveEditorScript();
   createWindow();
   if (luaInstall.installed) {
@@ -899,6 +921,11 @@ ipcMain.handle('quit-app', () => {
   app.isQuitting = true;
   app.quit();
 });
+
+ipcMain.handle('career-get-state',async()=>{const ex=await import('./career-export.mjs');const save=pickCareerSave(ex);if(!save)throw Error('Không có save Career');return ex.exportCareerState(save.path,{liveFile:LIVE_SYNC_FILE});});
+ipcMain.handle('career-list-saves',async()=>{const ex=await import('./career-export.mjs');return {saves:ex.listCareerSaves(config.settingsDir).map(s=>({file:s.file,name:s.name,savedAt:new Date(s.mtimeMs).toISOString()}))};});
+ipcMain.handle('career-select-save',async(_ev,file)=>{const ex=await import('./career-export.mjs');const save=ex.listCareerSaves(config.settingsDir).find(s=>s.file===file);if(!save)throw Error('Save không còn trên PC');const state=await ex.exportCareerState(save.path,{liveFile:LIVE_SYNC_FILE});config.careerSelectedFile=file;config.careerSelectedName=save.name;saveConfigToDisk();return state;});
+ipcMain.handle('career-force-sync',async()=>{try{saveViewCache.key='';if(config.selectedFile&&fs.existsSync(config.selectedFile))await loadTargetFile(config.selectedFile);const sent=await pushCareerState(true);if(!sent)throw Error('Chưa gửi được save. Kiểm tra kết nối GitHub.');config.careerSavesKey=null;if(!await publishCareerSaves(true))throw Error('Chưa gửi đủ danh sách save');if(currentSnapshot)await syncDataToGithub(config,currentSnapshot);return {ok:true};}catch(err){return {ok:false,error:err.message};}});
 
 ipcMain.handle('github-sync-data', async () => {
   try {

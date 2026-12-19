@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('overlayApi', {
+  getCareerState: () => ipcRenderer.invoke('career-get-state'),
+  listCareerSaves: () => ipcRenderer.invoke('career-list-saves'),
+  selectCareerSave: file => ipcRenderer.invoke('career-select-save', file),
+  forceCareerSync: () => ipcRenderer.invoke('career-force-sync'),
   getSnapshot: () => ipcRenderer.invoke('get-snapshot'),
   listFiles: () => ipcRenderer.invoke('list-files'),
   loadFile: (filePath) => ipcRenderer.invoke('load-file', filePath),

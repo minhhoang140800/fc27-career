@@ -1,7 +1,7 @@
 {
   "name": "Career Deck",
   "short_name": "Career Deck",
-  "description": "Career Deck — Xem đội hình, OVR/POT và Scout Wonderkids EA SPORTS FC 27 trên điện thoại",
+  "description": "Career Deck — Career song song trên PC và điện thoại",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

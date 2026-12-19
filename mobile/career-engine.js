@@ -1,6 +1,9 @@
+import {isAcademy,importReadHistory} from './career-data.js';
 import {initialBudgetState} from './career-budget.js';
 import { seasonYear, discoverLeagues, generateSeason, seasonStats } from './career-season.js';
 import { createMotion, tickMotion } from './career-motion.js';
+import {unpackSkills,SKILL_KEYS,skill} from './career-skills.js';
+import {normalizeTactics,playerDuty,POSITION_CODES} from './career-tactics.js';
 const copy = value => JSON.parse(JSON.stringify(value));
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const caches = new WeakMap();
@@ -47,7 +50,14 @@ function indexes(career) {
 
 export function createCareer(state) {
   const { version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup } = state;
-  const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages, stats: state.stats });
+  const career = copy({ version, date, userTeamId, userTeamName, save, compNames, teams, players, standings, fixtures, lineup, messages: state.messages, stats: state.stats, finance:state.finance });
+  career.referenceSchema=state.exportSchema||0;
+  career.teamSheets=copy(state.teamSheets||[]);
+  const sheetIndex=career.teamSheets.findIndex(s=>s.favorite);
+  if(sheetIndex>=0)career.teamSheetKey=`${sheetIndex}:${Math.max(0,career.teamSheets[sheetIndex].plans.findIndex(p=>p.active))}`;
+  career.skillSchema=state.skillSchema||[...SKILL_KEYS];
+  if(state.skillSchema)career.skillSource={saveSha1:state.save.sha1,exportedAt:state.exportedAt};
+  career.tactics=normalizeTactics(state.tactics||0);
   career.base = { file: save.file, sha1: save.sha1 };
   const initial=initialBudgetState(state);
   career.budgetOrigin=initial.origin;
@@ -55,6 +65,7 @@ export function createCareer(state) {
   career.season = {year:seasonYear(career)};
   career.seed = (state.seed ?? hash([save?.sha1, date, userTeamId].join(':'))) >>> 0;
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  importReadHistory(career);
   return career;
 }
 
@@ -63,6 +74,7 @@ export function loadCareer(json) {
   if (!career.progress || !Array.isArray(career.fixtures)) throw new TypeError('Invalid career data');
   if(!career.season) { const d=career.date || career.progress.date; career.season={year:Math.floor(d/10000)-(Math.floor(d/100)%100<7?1:0)}; }
   Object.defineProperty(career, "state", { get: () => career, configurable: true });
+  importReadHistory(career);
   return career;
 }
 
@@ -143,9 +155,11 @@ export function advanceToNextMatch(career) {
   return null;
 }
 
-function playerSnapshot(p) {
+function playerSnapshot(p,career) {
   const fitness = p[13] ?? 100, morale = p[14] ?? 70;
-  return { id: p[0], name: p[1], group: p[4], position: p[3], fitness, morale, ovr: p[6] };
+  const skills=unpackSkills(p[17],career.skillSchema);
+  return { id: p[0], name: p[1], group: p[4], position: p[3], fitness, morale, ovr: p[6], skills,
+    skillSource:Object.keys(skills).length?'save':'estimated' };
 }
 
 function makeSide(career, teamId) {
@@ -171,8 +185,8 @@ function makeSide(career, teamId) {
     bench = order.map(id => bench.find(p => p[0] === id)).filter(Boolean);
   }
   const team = idx.teams.get(teamId);
-  return { teamId, name: team?.[1] ?? String(teamId), user, tactic: 0, lineup: selected.map(playerSnapshot),
-    bench: bench.map(playerSnapshot), used: [], substitutions: 0, goals: 0, shots: 0, xG: 0,
+  return { teamId, name: team?.[1] ?? String(teamId), user, tactic: 0, tactics:normalizeTactics(user?career.tactics:0), lineup: selected.map(p=>playerSnapshot(p,career)),
+    bench: bench.map(p=>playerSnapshot(p,career)), used: [], substitutions: 0, goals: 0, shots: 0, xG: 0,
     yellow: {}, ratings: Object.fromEntries(selected.map(p => [p[0], 6.5])),
     fallbackOvr: team?.[3] || 65 };
 }
@@ -200,7 +214,7 @@ function knockout(career, fixture) {
   return groupSize === 2;
 }
 
-export function startMatch(career, fixtureIndex, { userTactic = 0, seed } = {}) {
+export function startMatch(career, fixtureIndex, { userTactic = career.tactics?.mentality??0, tactics, seed } = {}) {
   const f = indexes(career).fixtures.get(Number(fixtureIndex));
   if (!f || !pending(career, f)) throw new Error('Fixture is not playable');
   const match = { fixtureIndex: f[0], fixture: f.slice(), seed: (seed ?? hash([career.seed, f[0]].join(':'))) >>> 0,
@@ -215,6 +229,7 @@ export function startMatch(career, fixtureIndex, { userTactic = 0, seed } = {}) 
     stats: { get: () => ({ shots: { home: match.home.shots, away: match.away.shots }, xg: { home: match.home.xG, away: match.away.xG } }) },
   });
   setTactic(match, userTactic);
+  if(tactics)setTactics(match,tactics);
   initializeSpatial(match, career);
   return match;
 }
@@ -227,7 +242,12 @@ export function setTactic(match, level) {
   const side = userSide(match);
   if (!side || match.finished || !Number.isInteger(level) || level < -2 || level > 2) return false;
   side.tactic = level;
+  side.tactics=normalizeTactics({...side.tactics,mentality:level});
   return true;
+}
+export function setTactics(match,patch) {
+  const side=userSide(match);if(!side||match.finished||!patch||typeof patch!=='object')return false;
+  side.tactics=normalizeTactics({...side.tactics,...patch});side.tactic=side.tactics.mentality;return true;
 }
 
 function adjust(side, id, amount) {
@@ -235,7 +255,8 @@ function adjust(side, id, amount) {
 }
 
 function event(match, list, type, side, fields = {}) {
-  const item = { minute: match.minute, type, teamId: side?.teamId ?? null, ...fields };
+  match.eventSequence=(match.eventSequence??match.events.length)+1;
+  const item = { minute: match.minute, sequence:match.eventSequence, type, teamId: side?.teamId ?? null, ...fields };
   list.push(item);
   return item;
 }
@@ -256,6 +277,7 @@ function replacePlayer(match, side, outId, inId, list) {
   const reserve = side.bench.findIndex(p => p.id === inId);
   if (match.finished || side.substitutions >= 5 || position < 0 || reserve < 0) return false;
   const outgoing = side.lineup[position];
+  recordWork(match,outgoing);
   const incoming = side.bench.splice(reserve, 1)[0];
   side.lineup[position] = incoming;
   side.used.push(outgoing);
@@ -265,18 +287,23 @@ function replacePlayer(match, side, outId, inId, list) {
   event(match, list, 'sub', side, { outId, inId, outName: outgoing.name, inName: incoming.name });
   return true;
 }
+function recordWork(match,p) {
+  const spatial=match.motion?.players.find(q=>q.id===p.id);
+  if(spatial){p.workTime=spatial.workTime||0;p.workEffort=spatial.workEffort||0;}
+}
 
 export function substitute(match, outId, inId) {
   const side = userSide(match);
   return side ? replacePlayer(match, side, outId, inId, match.events) : false;
 }
 
-function discipline(match, side, list) {
-  if (random(match) >= 0.018 + Math.max(0, side.tactic) * 0.003) return;
-  const p = weighted(match, side.lineup, { GK: 0.1, DEF: 2, MID: 1.7, FWD: 0.8 });
+function discipline(match, side, list, foul) {
+  if (!foul || random(match) >= .24 + Math.max(0, side.tactic) * .04) return;
+  const p = side.lineup.find(p => p.id === foul.playerId);
   if (!p) return;
   const red = side.yellow[p.id] || random(match) < 0.025;
   if (red) {
+    recordWork(match,p);
     side.lineup = side.lineup.filter(player => player.id !== p.id);
     side.used.push(p);
     adjust(side, p.id, -0.7);
@@ -332,24 +359,17 @@ function conclude(match, list) {
 
 export function stepMinute(match) {
   if (match.finished) return [];
-  match.minute++;
-  const list = [];
   for (let n = match.motionTicks || 0; n < 24; n++) advanceMatchTick(match);
+  match.minute++;
+  const list = match.minuteEvents || [];
+  match.minuteEvents = [];
   match.motionTicks = 0;
-  for (const item of match.motion.events.splice(0)) {
-    const side = item.user === match.homeSpatial ? match.home : match.away;
-    if (item.type === 'shot') { side.shots++; side.xG += item.xG; }
-    if (item.type === 'goal') { side.goals++; adjust(side,item.playerId,.85); adjust(side,item.assistId,.5); }
-    if (item.type === 'save') adjust(side,item.playerId,.08);
-    event(match,list,item.type,side,{...item,homeGoals:match.home.goals,awayGoals:match.away.goals});
-  }
   const pt = match.motion.possessionTicks, total = pt.user + pt.other;
   if (total) {
     const hp = (match.homeSpatial ? pt.user : pt.other) / total * 100;
     match.possession = {home:+hp.toFixed(2),away:+(100-hp).toFixed(2)};
   }
-  discipline(match, match.home, list);
-  discipline(match, match.away, list);
+  const liveCount=list.length;
   cpuSub(match, match.home, list);
   cpuSub(match, match.away, list);
   syncSpatialRoster(match);
@@ -363,7 +383,24 @@ export function stepMinute(match) {
       conclude(match, list);
     }
   }
-  match.events.push(...list); // kept for quick sims too: the season statistics are built from them
+  match.events.push(...list.slice(liveCount));
+  return list;
+}
+
+function collectSpatialEvents(match) {
+  const list=[];
+  for (const item of match.motion.events.splice(0)) {
+    const side = item.user === match.homeSpatial ? match.home : match.away;
+    if (item.type === 'shot') { side.shots++; side.xG += item.xG; }
+    if (item.type === 'goal') { side.goals++; adjust(side,item.playerId,.85); adjust(side,item.assistId,.5); }
+    if (item.type === 'save') adjust(side,item.playerId,.08);
+    event(match,list,item.type,side,{...item,minute:match.minute+1,homeGoals:match.home.goals,awayGoals:match.away.goals});
+    if (item.type === 'foul') discipline(match, side, list, item);
+  }
+  for(const e of list)e.minute=match.minute+1;
+  if(list.length)syncSpatialRoster(match);
+  (match.minuteEvents ||= []).push(...list);
+  match.events.push(...list);
   return list;
 }
 
@@ -408,7 +445,14 @@ export function finishMatch(career, match) {
   const result = { homeGoals: match.home.goals, awayGoals: match.away.goals };
   if (match.homePens != null) Object.assign(result, { homePens: match.homePens, awayPens: match.awayPens });
   result.players = playerLines(career, match);
-  for (const line of result.players) { const p = indexes(career).players.get(line[0]); if (p && p[13] != null) p[13] = Math.max(15, p[13] - line[2] * .22); }
+  for (const line of result.players) {
+    const p=indexes(career).players.get(line[0]);if(!p||p[13]==null)continue;
+    const side=line[1]===match.home.teamId?match.home:match.away,stamina=skill({ovr:p[6],skills:unpackSkills(p[17],career.skillSchema)},'stamina');
+    const work=match.motion.players.find(q=>q.id===line[0])||side.used.find(q=>q.id===line[0]);
+    const fallback=(side.tactics?.pressing==='high'?1.18:side.tactics?.pressing==='low'?.92:1)*(.85+(side.tactics?.tempo??50)*.003);
+    const effort=work?.workTime?work.workEffort/work.workTime:fallback;
+    p[13]=Math.max(15,p[13]-line[2]*.22*(1.35-stamina*.005)*effort*(p[4]==='GK'?.35:1));
+  }
   career.progress.results[f[0]] = result;
   if (isUser(career, f)) {
     (career.progress.recent ??= []).push({ home: f[7], away: f[8], date: f[3], comp: f[1], ...result });
@@ -435,7 +479,7 @@ const validMoney = fee => Number.isSafeInteger(fee) && fee >= 0;
 const squadSize = career => (indexes(career).rosters.get(career.userTeamId) || []).length;
 
 function transfer(career, player, toTeamId, fee) {
-  career.progress.transfers.push({ playerId: player[0], fromTeamId: player[2], toTeamId, fee });
+  career.progress.transfers.push({ date:career.progress.date, playerId: player[0], fromTeamId: player[2], toTeamId, fee });
   player[2] = toTeamId;
   caches.delete(career);
 }
@@ -453,7 +497,7 @@ function refreshLineup(career) {
   const sorted = roster.slice().sort((a, b) => b[6] - a[6]);
   for (const slot of lineup.slots || []) {
     if (slot.playerid != null) continue;
-    const group = slot.posId === 0 ? 'GK' : slot.posId <= 8 ? 'DEF' : slot.posId <= 22 ? 'MID' : 'FWD';
+    const group = slot.posId === 0 ? 'GK' : slot.posId <= 8 ? 'DEF' : slot.posId <= 19 ? 'MID' : 'FWD';
     const p = sorted.find(p => !used.has(p[0]) && p[4] === group) || sorted.find(p => !used.has(p[0]));
     if (p) { slot.playerid = p[0]; used.add(p[0]); }
   }
@@ -470,7 +514,7 @@ function refreshLineup(career) {
 export function bid(career, playerId, fee) {
   if (career.progress.budget == null) return { rejected: true, reason: "Chưa thiết lập ngân sách Career" };
   const player = indexes(career).players.get(playerId);
-  if (!player || player[2] === career.userTeamId || player[2] <= 0 || player[10] || !indexes(career).rosters.get(career.userTeamId)?.some(p => p[12] === player[12]) || !validMoney(fee) || fee > career.progress.budget) return { rejected: true };
+  if (!player || isAcademy(player,career.teams) || player[2] === career.userTeamId || player[2] <= 0 || player[10] || !indexes(career).rosters.get(career.userTeamId)?.some(p => p[12] === player[12]) || !validMoney(fee) || fee > career.progress.budget) return { rejected: true };
   const value = playerValue(player);
   if (fee < value * 0.72) return { rejected: true };
   if (fee < value) return { counter: value };
@@ -509,7 +553,7 @@ export function swapDeal(career, myPlayerId, theirPlayerId, cashDelta) {
   if (career.progress.budget == null) return { rejected: true, reason: "Chưa thiết lập ngân sách Career" };
   const idx = indexes(career);
   const mine = idx.players.get(myPlayerId), theirs = idx.players.get(theirPlayerId);
-  if (!mine || !theirs || mine[2] !== career.userTeamId || theirs[2] === career.userTeamId ||
+  if (!mine || !theirs || isAcademy(theirs,career.teams) || mine[2] !== career.userTeamId || theirs[2] === career.userTeamId ||
       theirs[2] <= 0 || mine[10] || theirs[10] || mine[12] !== theirs[12] ||
       !Number.isSafeInteger(cashDelta) || cashDelta > career.progress.budget ||
       squadSize(career) < 16 || playerValue(mine) + cashDelta < playerValue(theirs) * 0.95) return { rejected: true };
@@ -571,10 +615,12 @@ function spatialPlayer(p, side, match, career) {
     y = 50 + (top-10)/81*44;
   }
   if (!upward) { x=100-x; y=100-y; }
-  return {...p,user:upward,gk:p.group==='GK',left:x,top:y,baseLeft:x,baseTop:y,vx:0,vy:0};
+  const role = slot ? (slot.posId===0?'GK':slot.posId<=8?'DEF':slot.posId<=19?'MID':'FWD') : p.group;
+  const slotPosition=slot?POSITION_CODES[slot.posId]:p.position;
+  return {...p,role,slotPosition,duty:playerDuty(slotPosition,slot?.instruction),user:upward,gk:role==='GK',left:x,top:y,baseLeft:x,baseTop:y,vx:0,vy:0};
 }
 function initializeSpatial(match,career) {
-  match.engineVersion = 2;
+  match.engineVersion = 3;
   match.homeSpatial = match.userSide !== 'away';
   const players = [match.home,match.away].flatMap(side => side.lineup.map(p=>spatialPlayer(p,side,match,career)));
   match.motion = createMotion(players,match.seed); match.motionTicks=0;
@@ -587,11 +633,18 @@ export function syncSpatialRoster(match,outId=null,inId=null) {
   match.motion.players = match.motion.players.filter(p=>active.has(p.id));
   for (const side of [match.home,match.away]) for(const p of side.lineup) if(!match.motion.players.some(q=>q.id===p.id)) {
     const next=spatialPlayer(p,side,match);
-    if(p.id===inId && previous) Object.assign(next,{left:previous.left,top:previous.top,baseLeft:previous.baseLeft,baseTop:previous.baseTop});
+    if(p.id===inId && previous) Object.assign(next,{left:previous.left,top:previous.top,baseLeft:previous.baseLeft,baseTop:previous.baseTop,role:previous.role,gk:previous.gk,slotPosition:previous.slotPosition,duty:previous.duty});
     match.motion.players.push(next);
   }
   if(!active.has(match.motion.owner))match.motion.owner=null;
-  if(match.motion.flight && !active.has(match.motion.flight.to))match.motion.flight=null;
+  if(match.motion.flight?.kind!=='shot' && match.motion.flight?.to!=null && !active.has(match.motion.flight.to))match.motion.flight=null;
+  if(previous && match.motion.flight?.kind==='shot' && match.motion.flight.keeperId===outId && inId!=null)match.motion.flight.keeperId=inId;
+  if(match.motion.restart?.takerId!=null && !active.has(match.motion.restart.takerId)) {
+    const r=match.motion.restart;
+    r.takerId=match.motion.players.find(p=>p.user===r.user&&(r.type==='goalKick'?p.gk:!p.gk))?.id??null;
+    const p=match.motion.players.find(p=>p.id===r.takerId);
+    if(p && r.spot) {p.left=r.spot.left;p.top=r.spot.top;p.vx=p.vy=0;}
+  }
   if(match.motion.savedBy!=null && !active.has(match.motion.savedBy))match.motion.savedBy=null;
   for (const upward of [true,false]) {
     const ps=match.motion.players.filter(p=>p.user===upward);
@@ -602,11 +655,32 @@ export function syncSpatialRoster(match,outId=null,inId=null) {
     }
   }
 }
+export function setMatchPositions(match, slots) {
+  const side=userSide(match);
+  if(!side || match.finished || !Array.isArray(slots))return false;
+  const ids=slots.map(s=>s.playerid).filter(id=>id!=null), active=side.lineup.map(p=>p.id);
+  if(ids.length!==active.length || new Set(ids).size!==ids.length || ids.some(id=>!active.includes(id)))return false;
+  for(const slot of slots) {
+    const p=match.motion.players.find(p=>p.id===slot.playerid);
+    if(!p)continue;
+    // The board and engine share the same coordinate transform.
+    let x=8+(slot.x??.5)*84;
+    const top=slot.posId===0?91:79-Math.max(0,((slot.y??.5)-.12)/.76)*68;
+    let y=50+(top-10)/81*44;
+    if(!p.user){x=100-x;y=100-y;}
+    p.baseLeft=x;p.baseTop=y;p.role=slot.posId===0?'GK':slot.posId<=8?'DEF':slot.posId<=19?'MID':'FWD';p.gk=p.role==='GK';
+    p.slotPosition=POSITION_CODES[slot.posId];p.duty=playerDuty(p.slotPosition,slot.instruction);
+  }
+  match.positions=copy(slots);
+  return true;
+}
 export function advanceMatchTick(match) {
-  if(match.finished || (match.motionTicks||0)>=24) return;
+  if(match.finished || (match.motionTicks||0)>=24) return [];
   // The renderer and headless simulator call the same tick function.
-  tickMotion(match.motion,.1,{user:(match.homeSpatial?match.home:match.away).tactic,other:(match.homeSpatial?match.away:match.home).tactic});
+  const up=match.homeSpatial?match.home:match.away,down=match.homeSpatial?match.away:match.home;
+  tickMotion(match.motion,.1,{user:up.tactics||up.tactic,other:down.tactics||down.tactic});
   match.motionTicks=(match.motionTicks||0)+1;
+  return collectSpatialEvents(match);
 }
 export function seasonStatus(career) {
   const year=seasonYear(career), end=(year+1)*10000+630;

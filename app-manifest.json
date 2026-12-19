@@ -1,6 +1,6 @@
 {
   "name": "Career Deck",
-  "version": "3.7.0",
+  "version": "4.0.0",
   "repo": "minhhoang140800/fc27-career",
   "branch": "main",
   "files": [
@@ -78,6 +78,25 @@
     "TESTING.md",
     "AGENTS.md",
     "deploy-web.cjs",
-    "Launch Overlay.bat"
+    "Launch Overlay.bat",
+    "mobile/career-motion.test.mjs",
+    "docs/release-3.8.0.md",
+    "docs/third-party/soccer-js-LICENSE.txt",
+    "mobile/career-skills.js",
+    "mobile/career-tactics.js",
+    "mobile/career-skills.test.mjs",
+    "tools/skills-export.test.mjs",
+    "docs/release-3.9.0.md",
+    "tools/inspect-budget.mjs",
+    "tools/budget-capture.test.mjs",
+    "docs/budget-capture-2026-12-19.md",
+    "src/career-profiles.mjs",
+    "mobile/career-data.js",
+    "tools/career-v4.test.mjs",
+    "docs/release-4.0.0.md",
+    "tools/github-sync.test.cjs",
+    "mobile/career-finance.js",
+    "mobile/career-competitions.js",
+    "mobile/career-mail.js"
   ]
 }

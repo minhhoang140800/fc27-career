@@ -4,12 +4,13 @@ let stringsCache = null;
 export async function loadStrings() {
   if (stringsCache) return stringsCache;
   // inside the app the package resolves normally; tools run from the source folder fall back to the app copy
-  const kit = await import('eafc-db-kit').catch(() => import('file:///C:/Users/Minh%20Hoang/.gemini/antigravity/scratch/fc-career-overlay/node_modules/eafc-db-kit/dist/index.js'));
+  const kit = await import('eafc-db-kit');
   const { readTemplateDatabase } = kit;
   const db = await readTemplateDatabase({ version: 'FC 27', database: 'localization' });
   stringsCache = new Map(db.databases.flatMap(database => database.tables)
     .filter(table => /^LanguageStrings[12]$/.test(table.name))
     .flatMap(table => table.records.map(row => [row.stringid, row.sourcetext])));
+  for(const [key,value] of [...stringsCache])if(!stringsCache.has(key.toLowerCase()))stringsCache.set(key.toLowerCase(),value);
   return stringsCache;
 }
 

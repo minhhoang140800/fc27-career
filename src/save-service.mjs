@@ -3,6 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readEaFile, PLAYER_POSITIONS } from 'eafc-db-kit';
+import {packSkills} from '../mobile/career-skills.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let BASE_NAMES = {};
@@ -605,7 +606,7 @@ function buildLineup({ userTeamId, players, userSlots, formationRows, teamsheetR
   };
 }
 
-export async function parseFcFile(filePath, version = 'FC 27') {
+export async function parseFcFile(filePath, version = 'FC 27', {referenceDate=new Date()}={}) {
   if (/\.tsv$/i.test(filePath)) {
     return parseLiveTsv(filePath);
   }
@@ -753,7 +754,7 @@ export async function parseFcFile(filePath, version = 'FC 27') {
     }
   }
 
-  const now = new Date();
+  const now = referenceDate;
   const players = [];
   const teamAgg = new Map();
 
@@ -785,6 +786,7 @@ export async function parseFcFile(filePath, version = 'FC 27') {
 
     const playerObj = {
       playerid: p.playerid,
+      skillValues: packSkills(p),
       name: displayName,
       ovr,
       pot,

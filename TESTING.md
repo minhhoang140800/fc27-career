@@ -52,3 +52,11 @@ Mở bằng Chrome, bật DevTools → chế độ điện thoại (390×844). T
 - Save trong `test-data/` là dữ liệu chơi của bạn. Không đẩy thư mục này lên repo công khai.
 - Ghi tiến trình từ điện thoại về save đang tắt (`WRITEBACK_ON=false` trong `mobile/career-ui.js`, `CAREER_WRITEBACK_ENABLED` ở PC).
 - Kiến trúc, dữ kiện về định dạng save và việc còn dở: xem `handoff.md` và `docs/save-format-fc27.md`.
+
+## Bản 3.9.0
+
+- tools/skills-export.test.mjs: 22.371 cầu thủ × 34 trường so với raw save, di trú kỹ năng giữ tiến trình.
+- mobile/career-skills.test.mjs: đối chứng hành vi theo kỹ năng, vai trò, build-up, thể lực và checkpoint.
+- tools/budget-capture.test.mjs: đối chiếu cặp save mới, scouting 360k và ứng viên số dư; chỉ đọc.
+- Chi tiết: docs/release-3.9.0.md.
+

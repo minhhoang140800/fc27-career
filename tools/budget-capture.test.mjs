@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {compareBudgetSaves,financeCandidates} from './inspect-budget.mjs';
+const before=fileURLToPath(new URL('../test-data/budget-capture/before.CmMgrC',import.meta.url)),after=fileURLToPath(new URL('../test-data/budget-capture/after.CmMgrC',import.meta.url));
+const report=await compareBudgetSaves(before,after);
+assert.equal(report.before.date,20281121);assert.equal(report.after.date,20281122);assert.equal(report.before.teamId,243);assert.equal(report.after.teamId,243);
+assert(report.changes.some(x=>x.before===315349746&&x.after===314989746&&x.delta===-360000));
+assert.equal(report.before.scoutMissions.length,0);assert.equal(report.after.scoutMissions.length,1);assert.equal(report.after.scoutMissions[0].missioncost,360);
+assert.deepEqual(financeCandidates(Buffer.alloc(100),243),[]);
+console.log('Budget capture: read-only raw save comparison, one-day date change, new scouting mission 360k, financial candidate delta -360000 passed.');
